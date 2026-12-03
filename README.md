@@ -1,6 +1,6 @@
 # Proyecto final de TinyML
 
-El objetivo es distinguir caminar, subir escaleras y bajar escaleras con una sola IMU en la parte inferior de la tibia, izquierda o derecha. La red neuronal recibirá características de marcha calculadas por ventana a partir de la señal del giroscopio.
+El objetivo es distinguir caminar, subir escaleras y bajar escaleras con una sola IMU en la parte inferior de la tibia, izquierda o derecha. La red neuronal recibirá características de marcha calculadas por ventana a partir de la señal del giroscopio correspondiente al eje mediolateral del cuerpo.
 
 ## Datos del proyecto
 
@@ -26,18 +26,15 @@ Los autores también publicaron datos compilados en MATLAB. Para prepararlos, im
 
 ## Procedimiento
 
-1. Revisar la implementación de Salarian 2004 de la tesis con el [notebook piloto](Notebooks/01_Piloto_Salarian_Luo.ipynb), que prueba las tres actividades en ambas tibias y muestra los eventos TC, MS e IC sobre las señales.
+1. Revisar la implementación de Salarian 2004 con el [notebook piloto](Notebooks/01_Piloto_Salarian_Luo.ipynb), que prueba las tres actividades en ambas tibias y muestra los eventos TC, MS e IC sobre las señales.
 2. Tras revisar el piloto, procesar todos los ensayos seleccionados de Luo y guardar los resultados por participante, terreno, ensayo y tibia en [Data/Processed_Data](Data/Processed_Data/).
 3. Definir las características por ventana, como la cadencia y la variabilidad temporal, y adaptar el procesamiento para que pueda ejecutarse en tiempo real. Usar el mismo preprocesamiento y cálculo de características para preparar los datos del modelo y para ejecutarlo en la placa.
 4. Entrenar y validar la red neuronal, cuantizarla e integrar el procesamiento y la inferencia en el Arduino Nano 33 BLE Sense Rev1. Evaluar el programa con las grabaciones reservadas y probar la detección en tiempo real con la IMU de la placa.
 
-## Referencia de la comparativa de la tesis
+## Diccionario
 
-### IMU_dataset_of_lower_limb_prosthetic_users de Wassall
-
-En esta base, el eje anatómico equivalente se describe como `Gyroscope Y` y aparece como `Gyr_Y` en los CSV de las espinillas `PS` (protésica) y `OS` (contralateral). La señal está en rad/s y se convierte a grados por segundo para la comparativa.
-
-El participante se identifica por el ZIP. El patrón de los CSV es `<terreno><ayuda><número><sensor>.csv`, con los campos unidos. [Datos y diccionario de Wassall en DataverseNO](https://dataverse.no/dataset.xhtml?persistentId=doi%3A10.18710%2FU8RGDL)
-
-| Campo | Ejemplo | Valores y significado |
-|
+| Sigla | Evento | Descripción |
+| --- | --- | --- |
+| **TC** | Contacto terminal (*Terminal Contact*) | El pie se despega del suelo o escalón y empieza el balanceo. |
+| **MS** | Balanceo medio (*Mid-Swing*) | El pie avanza en el aire. Salarian usa un pico de velocidad angular de la tibia como referencia para ubicar este momento. |
+| **IC** | Contacto inicial (*Initial Contact*) | El pie vuelve a tocar el suelo o escalón y empieza el apoyo. |
