@@ -1,40 +1,59 @@
 # Proyecto final de TinyML
 
-El objetivo es distinguir caminar, subir escaleras y bajar escaleras con una sola IMU en la parte inferior de la tibia, izquierda o derecha. La red neuronal recibirá características de marcha calculadas por ventana a partir de la señal del giroscopio correspondiente al eje mediolateral del cuerpo.
+El objetivo es reconocer caminata en plano, subida de escaleras y bajada de escaleras con una sola IMU colocada en la parte inferior de la tibia. El modelo recibirá características de marcha por ventana y se ejecutará en un Arduino Nano 33 BLE Sense Rev1.
 
-## Datos del proyecto
+## Bases de datos
 
 ### Luo et al. (2020)
 
-*A database of human gait performance on irregular and uneven surfaces collected by wearable sensors* es la base principal para entrenar y validar el reconocimiento de las tres actividades. El estudio incluye a 30 adultos jóvenes y registra ambas tibias a 100 Hz. Los datos crudos extraídos se guardan en [Data/Raw_Data/Luo_DB](Data/Raw_Data/Luo_DB/). [Artículo y diccionario de datos](https://pmc.ncbi.nlm.nih.gov/articles/PMC7343872/) · [Descarga directa de input data_SD.zip (1.9 GiB)](https://ndownloader.figshare.com/files/21998373)
+La base de Luo aporta las señales para entrenar y validar el modelo. Contiene registros a 100 Hz de 30 adultos jóvenes, organizados por participante y ensayo. La copia local está en [Data/Raw_Data/Luo_DB](Data/Raw_Data/Luo_DB/). [Artículo y protocolo](https://pmc.ncbi.nlm.nih.gov/articles/PMC7343872/) · [Descargar datos crudos (1.9 GiB)](https://ndownloader.figshare.com/files/21998373)
 
 | Etiqueta | Actividad | Ensayos |
 | --- | --- | --- |
-| `FE` (*Flat even*) | Caminar en superficie plana | 4 a 9 |
-| `StrU` (*Upstairs*) | Subir escaleras | 16, 18, 20, 22, 24, 26 |
-| `StrD` (*Downstairs*) | Bajar escaleras | 17, 19, 21, 23, 25, 27 |
+| `FE` | Caminar en plano | 4 a 9 |
+| `StrU` | Subir escaleras | 16, 18, 20, 22, 24, 26 |
+| `StrD` | Bajar escaleras | 17, 19, 21, 23, 25, 27 |
 
-Cada carpeta numerada identifica a un participante. En la copia local, los datos crudos tienen extensión `.txt.csv`. El número al inicio del nombre identifica el ensayo y el sufijo identifica el sensor. `9B` corresponde a la tibia derecha y `B6` a la izquierda. Por ejemplo, `1/16-000_00B432B6.txt.csv` contiene el primer ensayo de subida de la tibia izquierda del participante 1.
-
-Para Salarian 2004 se utiliza `Gyr_Y`, la velocidad angular alrededor del eje mediolateral. Se convierte de rad/s a grados/s y se procesa cada tibia por separado.
-
-Los autores también publicaron datos compilados en MATLAB. Para prepararlos, importaron los archivos de texto, aplicaron un filtro paso bajo Butterworth de segundo orden con corte a 6 Hz, contabilizaron las muestras faltantes y exportaron a `.mat`. El análisis del proyecto comienza con las señales crudas. [Procesamiento descrito por los autores](https://pmc.ncbi.nlm.nih.gov/articles/PMC7343872/)
+De cada ensayo se usa el canal `Gyr_Y`, correspondiente al giro alrededor del eje mediolateral de la tibia. Los archivos con sufijo `9B` corresponden a la tibia derecha (`right`) y los de sufijo `B6` a la izquierda (`left`). Cada tibia se procesa por separado. La etiqueta de actividad corresponde al ensayo completo y se conserva en los CSV procesados.
 
 ### Grabaciones del Arduino
 
-[Data/Raw_Data/Datos_Arduino](Data/Raw_Data/Datos_Arduino/) contiene las grabaciones del Arduino Nano 33 BLE Sense Rev1. Se reservan exclusivamente para la evaluación final, una vez fijados el preprocesamiento, las características y el modelo cuantizado. Las señales grabadas se podrán reproducir en la placa para comprobar el procesamiento y la clasificación.
+[Data/Raw_Data/Datos_Arduino](Data/Raw_Data/Datos_Arduino/) contiene grabaciones del Arduino Nano 33 BLE Sense Rev1 organizadas por persona y actividad. Los CSV usan una frecuencia nominal de 100 Hz y guardan el tiempo, la aceleración en `g` y la velocidad angular en grados por segundo para los tres ejes.
 
-## Procedimiento
+Estas grabaciones se reservan exclusivamente para la **evaluación final**. Se usarán para comprobar el procesamiento y las predicciones del modelo cuantizado en la placa una vez fijados el detector, las entradas y el modelo.
 
-1. Revisar la implementación de Salarian 2004 con el [notebook piloto](Notebooks/01_Piloto_Salarian_Luo.ipynb), que prueba las tres actividades en ambas tibias y muestra los eventos TC, MS e IC sobre las señales.
-2. Tras revisar el piloto, procesar todos los ensayos seleccionados de Luo y guardar los resultados por participante, terreno, ensayo y tibia en [Data/Processed_Data](Data/Processed_Data/).
-3. Definir las características por ventana, como la cadencia y la variabilidad temporal, y adaptar el procesamiento para que pueda ejecutarse en tiempo real. Usar el mismo preprocesamiento y cálculo de características para preparar los datos del modelo y para ejecutarlo en la placa.
-4. Entrenar y validar la red neuronal, cuantizarla e integrar el procesamiento y la inferencia en el Arduino Nano 33 BLE Sense Rev1. Evaluar el programa con las grabaciones reservadas y probar la detección en tiempo real con la IMU de la placa.
+## Scripts
 
-## Diccionario
+### Salarian_IIR.py
 
-| Sigla | Evento | Descripción |
+[Salarian_IIR.py](Scripts/Salarian_IIR.py) lee los ensayos de Luo, reconstruye los tiempos a partir de `PacketCounter` y convierte `Gyr_Y` de rad/s a grados/s. Fija la polaridad por participante y tibia con los ensayos de caminata en plano y cubre los huecos internos con la última lectura válida. El detector aplica un paso alto IIR de primer orden y un paso bajo IIR Butterworth de segundo orden con corte de 30 Hz. Ambos filtros son causales.
+
+| Sigla | Evento | Qué representa |
 | --- | --- | --- |
-| **TC** | Contacto terminal (*Terminal Contact*) | El pie se despega del suelo o escalón y empieza el balanceo. |
-| **MS** | Balanceo medio (*Mid-Swing*) | El pie avanza en el aire. Salarian usa un pico de velocidad angular de la tibia como referencia para ubicar este momento. |
-| **IC** | Contacto inicial (*Initial Contact*) | El pie vuelve a tocar el suelo o escalón y empieza el apoyo. |
+| `TC` | Contacto terminal | El pie se despega y empieza el balanceo. |
+| `MS` | Balanceo medio | Pico de velocidad angular de la tibia durante el balanceo. |
+| `IC` | Contacto inicial | El pie vuelve a tocar el suelo o el escalón. |
+
+El script guarda **un CSV por participante** en [Resultados_Salarian_IIR](Data/Processed_Data/Resultados_Salarian_IIR/). Cada trío de eventos lleva la actividad, el ensayo, la tibia, los tiempos de TC, MS e IC, la velocidad angular en MS, el instante de confirmación y la duración de la señal. Esta salida permite revisar la detección y sirve de entrada para calcular las características.
+
+### Caracteristicas_RN.py
+
+[Caracteristicas_RN.py](Scripts/Caracteristicas_RN.py) toma los eventos de un mismo ensayo y tibia, forma zancadas de IC a IC y asigna cada zancada a la ventana de **2.5 s** en la que se confirma su IC de cierre. Guarda la mediana por ventana de cada característica.
+
+| Característica       | Cálculo por zancada                                            |
+| -------------------- | -------------------------------------------------------------- |
+| `duracion_zancada_s` | Tiempo entre dos IC consecutivos de la misma tibia.            |
+| `apoyo_pct`          | Porcentaje de la zancada desde el IC inicial hasta TC.         |
+| `posicion_ms_pct`    | Posición de MS, en porcentaje, dentro del balanceo de TC a IC. |
+| `vel_ms_dps`         | Velocidad angular filtrada en MS, en grados por segundo.       |
+
+La salida es **un CSV por participante** en [Caracteristicas_RN](Data/Processed_Data/Caracteristicas_RN/). Cada fila identifica la actividad, el ensayo, la tibia y los límites de la ventana. Solo se guardan ventanas con al menos una zancada. La columna `n_zancadas` permite evaluar el conteo como posible quinta entrada de la red. Los CSV se prepararon para entrenar y validar por participante, manteniendo sus dos tibias en la misma partición.
+
+## Ejecución
+
+Desde la raíz del proyecto, con NumPy, pandas y SciPy instalados, ejecuta los scripts en este orden.
+
+```bash
+python Scripts/Salarian_IIR.py
+python Scripts/Caracteristicas_RN.py
+```
