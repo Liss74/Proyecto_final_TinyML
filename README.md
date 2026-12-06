@@ -63,6 +63,7 @@ El script guarda **un CSV por participante** en [Resultados_Salarian_IIR](Data/P
 |Caminar en plano|1.00 s|57%|69%|435 °/s|
 |Subir escaleras|0.97 s|61%|68%|299 °/s|
 |Bajar escaleras|0.93 s|53%|51%|398 °/s|
+
 La salida es **un CSV por participante** en [Caracteristicas_RN](Data/Processed_Data/Caracteristicas_RN/). Cada fila identifica la actividad, el ensayo, la tibia y los límites de la ventana. Solo se guardan ventanas con al menos una zancada. La columna `n_zancadas` permite evaluar el conteo como posible quinta entrada de la red. Los CSV se prepararon para entrenar y validar por participante, manteniendo sus dos tibias en la misma partición.
 
 ## Ejecución
