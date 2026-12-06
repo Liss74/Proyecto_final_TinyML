@@ -47,6 +47,22 @@ El script guarda **un CSV por participante** en [Resultados_Salarian_IIR](Data/P
 | `posicion_ms_pct`    | Posición de MS, en porcentaje, dentro del balanceo de TC a IC. |
 | `vel_ms_dps`         | Velocidad angular filtrada en MS, en grados por segundo.       |
 
+**Especificaciones**
+
+| Entrada                           | Cómo se calcula por zancada                            | Qué aporta                                                          |
+| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------- |
+| **Duración de zancada**           | `IC − IC anterior`, en segundos                        | El ritmo de marcha.                                                 |
+| **Porcentaje de apoyo**           | `100 × (FC − IC anterior) / (IC − IC anterior)`        | Qué fracción del ciclo pasa el pie apoyado.                         |
+| **Posición de MS en el balanceo** | `100 × (MS − FC) / (IC − FC)`                          | Si el pico ocurre temprano o tarde mientras el pie está en el aire. |
+| **Velocidad angular en MS**       | Valor de `Gyr_Y` filtrado en el instante de MS, en °/s | Qué tan rápido gira la tibia en el pico de balanceo.                |
+
+**Comprobación piloto con 24 señales**
+
+|Actividad|Zancada|Apoyo|Posición de MS|Velocidad en MS|
+|---|--:|--:|--:|--:|
+|Caminar en plano|1.00 s|57%|69%|435 °/s|
+|Subir escaleras|0.97 s|61%|68%|299 °/s|
+|Bajar escaleras|0.93 s|53%|51%|398 °/s|
 La salida es **un CSV por participante** en [Caracteristicas_RN](Data/Processed_Data/Caracteristicas_RN/). Cada fila identifica la actividad, el ensayo, la tibia y los límites de la ventana. Solo se guardan ventanas con al menos una zancada. La columna `n_zancadas` permite evaluar el conteo como posible quinta entrada de la red. Los CSV se prepararon para entrenar y validar por participante, manteniendo sus dos tibias en la misma partición.
 
 ## Ejecución
