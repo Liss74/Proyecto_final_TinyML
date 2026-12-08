@@ -1,0 +1,66 @@
+{
+  "modelo": "mlp_terreno.keras",
+  "tamano_tflite_bytes": 2344,
+  "entrada": {
+    "escala": 0.10921111702919006,
+    "zero_point": -53
+  },
+  "salida": {
+    "escala": 0.00390625,
+    "zero_point": -128
+  },
+  "operadores": [
+    "DELEGATE",
+    "FULLY_CONNECTED",
+    "SOFTMAX"
+  ],
+  "caracteristicas": [
+    "duracion_zancada_s",
+    "apoyo_pct",
+    "posicion_ms_pct",
+    "vel_ms_dps"
+  ],
+  "clases": [
+    "FE",
+    "StrU",
+    "StrD"
+  ],
+  "normalizacion": {
+    "media": [
+      1.046380627557981,
+      59.84346197489768,
+      58.74655480272852,
+      313.6272471271486
+    ],
+    "desviacion": [
+      0.1274981357962922,
+      6.610544983314691,
+      12.483840986770542,
+      87.11709357002036
+    ]
+  },
+  "evaluacion_val": {
+    "accuracy_float": 0.9483352468427095,
+    "accuracy_int8": 0.9483352468427095,
+    "f1_macro_float": 0.9482334436777924,
+    "f1_macro_int8": 0.9481977903388494,
+    "concordancia_float_int8": 0.9954075774971297,
+    "matriz_confusion_int8": [
+      [
+        287,
+        3,
+        10
+      ],
+      [
+        11,
+        280,
+        4
+      ],
+      [
+        5,
+        12,
+        259
+      ]
+    ]
+  }
+}
