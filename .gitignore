@@ -1,3 +1,6 @@
 # Descarga la BDD: https://springernature.figshare.com/articles/dataset/Input_data/11980971?file=21998373
 Data/Raw_Data/Luo_DB
 
+# Bytecode de Python
+__pycache__/
+*.py[co]
