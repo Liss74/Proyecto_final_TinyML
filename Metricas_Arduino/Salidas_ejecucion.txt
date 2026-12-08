@@ -1,0 +1,265 @@
+# Caminata en plano
+
+Prueba 1
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py   --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona2/Caminar/P2_caminar_001.csv   --eje y
+  Los primeros 5 s del CSV se usarán como referencia de caminata en plano.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=77E377D7.
+  Reproducción de P2_caminar_001.csv en la toma #2 a 100 Hz.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] FE (caminar en plano) | 65.6 % | 1 zancadas | inferencia 0.134 ms
+  [07.5–10.0 s] FE (caminar en plano) | 52.7 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 51.6 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 53.1 % | 3 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] FE (caminar en plano) | 52.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 53.1 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] FE (caminar en plano) | 76.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] FE (caminar en plano) | 63.7 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] FE (caminar en plano) | 74.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] FE (caminar en plano) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #2...
+
+  Historial completo: 12 ventanas en orden, CRC32=24C83384
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] FE (caminar en plano) | 65.6 % | 1 zancadas | inferencia 0.134 ms
+  [07.5–10.0 s] FE (caminar en plano) | 52.7 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 51.6 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 53.1 % | 3 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] FE (caminar en plano) | 52.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 53.1 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] FE (caminar en plano) | 76.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] FE (caminar en plano) | 63.7 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] FE (caminar en plano) | 74.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] FE (caminar en plano) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.119 ms | total 1.187 ms | 10 ventanas
+------------ PRUEBA 2 -------------
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py   --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona2/Caminar/P2_caminar_002.csv   --eje y
+  Los primeros 5 s del CSV se usarán como referencia de caminata en plano.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=EFEF7DE4.
+  Reproducción de P2_caminar_002.csv en la toma #6 a 100 Hz.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] FE (caminar en plano) | 98.4 % | 1 zancadas | inferencia 0.116 ms
+  [07.5–10.0 s] FE (caminar en plano) | 78.9 % | 2 zancadas | inferencia 0.118 ms
+  [10.0–12.5 s] FE (caminar en plano) | 87.1 % | 3 zancadas | inferencia 0.116 ms
+  [12.5–15.0 s] FE (caminar en plano) | 82.4 % | 2 zancadas | inferencia 0.133 ms
+  [15.0–17.5 s] FE (caminar en plano) | 68.4 % | 2 zancadas | inferencia 0.134 ms
+  [17.5–20.0 s] FE (caminar en plano) | 77.3 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] FE (caminar en plano) | 58.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] FE (caminar en plano) | 72.3 % | 3 zancadas | inferencia 0.116 ms
+  [25.0–27.5 s] FE (caminar en plano) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] FE (caminar en plano) | 68.0 % | 2 zancadas | inferencia 0.116 ms
+  Recuperando las predicciones de la toma #6...
+
+  Historial completo: 12 ventanas en orden, CRC32=BC4CF58A
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] FE (caminar en plano) | 98.4 % | 1 zancadas | inferencia 0.116 ms
+  [07.5–10.0 s] FE (caminar en plano) | 78.9 % | 2 zancadas | inferencia 0.118 ms
+  [10.0–12.5 s] FE (caminar en plano) | 87.1 % | 3 zancadas | inferencia 0.116 ms
+  [12.5–15.0 s] FE (caminar en plano) | 82.4 % | 2 zancadas | inferencia 0.133 ms
+  [15.0–17.5 s] FE (caminar en plano) | 68.4 % | 2 zancadas | inferencia 0.134 ms
+  [17.5–20.0 s] FE (caminar en plano) | 77.3 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] FE (caminar en plano) | 58.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] FE (caminar en plano) | 72.3 % | 3 zancadas | inferencia 0.116 ms
+  [25.0–27.5 s] FE (caminar en plano) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] FE (caminar en plano) | 68.0 % | 2 zancadas | inferencia 0.116 ms
+  Inferencia promedio 0.120 ms | total 1.200 ms | 10 ventanas
+
+# SUBIR ESCALERAS
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py \
+  --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona3/Subir_escaleras/P3_subir_escaleras_001.csv \
+  --referencia Data/Raw_Data/Datos_Arduino/Persona3/Caminar/P3_caminar_001.csv \
+  --eje y
+  Polaridad de la referencia de caminata: -1.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=92FEB034.
+  Reproducción de P3_subir_escaleras_001.csv en la toma #7 a 100 Hz.
+  Preparando toma en vivo, signo -1.
+  [00.0–02.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [02.5–05.0 s] StrU (subir escaleras) | 98.8 % | 2 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrU (subir escaleras) | 99.2 % | 2 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 93.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.2 % | 3 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.134 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 98.8 % | 3 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 84.4 % | 2 zancadas | inferencia 0.116 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 92.6 % | 2 zancadas | inferencia 0.116 ms
+  Recuperando las predicciones de la toma #7...
+
+  Historial completo: 12 ventanas en orden, CRC32=5074D882
+  [00.0–02.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [02.5–05.0 s] StrU (subir escaleras) | 98.8 % | 2 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrU (subir escaleras) | 99.2 % | 2 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 93.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.2 % | 3 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.134 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 98.8 % | 3 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 84.4 % | 2 zancadas | inferencia 0.116 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 92.6 % | 2 zancadas | inferencia 0.116 ms
+  Inferencia promedio 0.118 ms | total 1.420 ms | 12 ventanas
+
+--- Prueba 2 ----
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py   --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona1/Subir_escaleras/P1_subir_escaleras_002.csv   --referencia Data/Raw_Data/Datos_Arduino/Persona1/Caminar/P1_caminar_001.csv   --eje y
+  Polaridad de la referencia de caminata: -1.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=9B826AE5.
+  Reproducción de P1_subir_escaleras_002.csv en la toma #8 a 100 Hz.
+  Preparando toma en vivo, signo -1.
+  [00.0–02.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.134 ms
+  [02.5–05.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 72.3 % | 2 zancadas | inferencia 0.134 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 98.4 % | 2 zancadas | inferencia 0.134 ms
+  Recuperando las predicciones de la toma #8...
+
+  Historial completo: 12 ventanas en orden, CRC32=EF29678C
+  [00.0–02.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.134 ms
+  [02.5–05.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 72.3 % | 2 zancadas | inferencia 0.134 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 98.4 % | 2 zancadas | inferencia 0.134 ms
+  Inferencia promedio 0.121 ms | total 1.456 ms | 12 ventanas
+
+# BAJAR ESCALERAS
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py \
+  --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona3/Bajar_escaleras/P3_bajar_escaleras_001.csv \
+  --referencia Data/Raw_Data/Datos_Arduino/Persona3/Caminar/P3_caminar_001.csv \
+  --eje y
+  Polaridad de la referencia de caminata: -1.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=AD54C618.
+  Reproducción de P3_bajar_escaleras_001.csv en la toma #9 a 100 Hz.
+  Preparando toma en vivo, signo -1.
+  [00.0–02.5 s] StrD (bajar escaleras) | 55.1 % | 1 zancadas | inferencia 0.117 ms
+  [02.5–05.0 s] StrD (bajar escaleras) | 97.7 % | 3 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrD (bajar escaleras) | 94.5 % | 3 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 52.3 % | 3 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 59.4 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 87.1 % | 4 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 52.3 % | 4 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 93.4 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrD (bajar escaleras) | 95.3 % | 3 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrD (bajar escaleras) | 57.4 % | 3 zancadas | inferencia 0.134 ms
+  [27.5–30.0 s] StrD (bajar escaleras) | 77.3 % | 3 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #9...
+
+  Historial completo: 12 ventanas en orden, CRC32=68BAD573
+  [00.0–02.5 s] StrD (bajar escaleras) | 55.1 % | 1 zancadas | inferencia 0.117 ms
+  [02.5–05.0 s] StrD (bajar escaleras) | 97.7 % | 3 zancadas | inferencia 0.117 ms
+  [05.0–07.5 s] StrD (bajar escaleras) | 94.5 % | 3 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 52.3 % | 3 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 59.4 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 87.1 % | 4 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 52.3 % | 4 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 93.4 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrD (bajar escaleras) | 95.3 % | 3 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrD (bajar escaleras) | 57.4 % | 3 zancadas | inferencia 0.134 ms
+  [27.5–30.0 s] StrD (bajar escaleras) | 77.3 % | 3 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.118 ms | total 1.421 ms | 12 ventanas
+
+---- PRUEBA 2 -----
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py   --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona2/Bajar_escaleras/P2_bajar_escaleras_001.csv   --referencia Data/Raw_Data/Datos_Arduino/Persona2/Caminar/P2_caminar_001.csv   --eje y
+  Polaridad de la referencia de caminata: -1.
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Cargando CSV desde la muestra 0/3000...
+  Arduino confirmó 600/3000 muestras.
+  Arduino confirmó 1200/3000 muestras.
+  Arduino confirmó 1800/3000 muestras.
+  Arduino confirmó 2400/3000 muestras.
+  Arduino confirmó 3000/3000 muestras.
+  CSV completo en la placa, CRC32=9C0E6F7F.
+  Reproducción de P2_bajar_escaleras_001.csv en la toma #10 a 100 Hz.
+  Preparando toma en vivo, signo -1.
+  [00.0–02.5 s] Sin zancadas completas.
+  [02.5–05.0 s] StrD (bajar escaleras) | 99.2 % | 3 zancadas | inferencia 0.120 ms
+  [05.0–07.5 s] StrD (bajar escaleras) | 95.3 % | 3 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 93.0 % | 3 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 94.5 % | 3 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 68.8 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 89.8 % | 3 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 98.4 % | 3 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 99.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrD (bajar escaleras) | 96.5 % | 3 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrD (bajar escaleras) | 83.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrD (bajar escaleras) | 96.9 % | 3 zancadas | inferencia 0.116 ms
+  Recuperando las predicciones de la toma #10...
+
+  Historial completo: 12 ventanas en orden, CRC32=49E4CAFF
+  [00.0–02.5 s] Sin zancadas completas.
+  [02.5–05.0 s] StrD (bajar escaleras) | 99.2 % | 3 zancadas | inferencia 0.120 ms
+  [05.0–07.5 s] StrD (bajar escaleras) | 95.3 % | 3 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 93.0 % | 3 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 94.5 % | 3 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 68.8 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 89.8 % | 3 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 98.4 % | 3 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 99.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrD (bajar escaleras) | 96.5 % | 3 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrD (bajar escaleras) | 83.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrD (bajar escaleras) | 96.9 % | 3 zancadas | inferencia 0.116 ms
+  Inferencia promedio 0.117 ms | total 1.289 ms | 11 ventanas
+

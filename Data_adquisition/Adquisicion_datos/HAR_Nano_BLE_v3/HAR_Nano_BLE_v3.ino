@@ -27,13 +27,14 @@ constexpr uint8_t META_BYTES = 19;
 constexpr uint32_t POLL_GRABACION_MS = 100;  // BLE es secundario durante la adquisicion
 
 constexpr uint16_t MUESTRAS_CALIBRACION = 5 * FS_HZ;
-constexpr uint8_t RESULTADO_VERSION = 1;
-constexpr uint8_t RESULTADO_BYTES = 17;
+constexpr uint8_t RESULTADO_VERSION = 2;
+constexpr uint8_t RESULTADO_BYTES = 20; // cabe en el payload GATT de 20 bytes.
 constexpr uint8_t CARGA_BYTES = 19; // operación, índice de muestra y hasta ocho int16.
 constexpr uint8_t ESTADO_CARGA_BYTES = 12;
 constexpr uint8_t INICIAR_CARGA = 1;
 constexpr uint8_t CARGAR_MUESTRAS = 2;
 constexpr uint8_t N_VENTANAS = N_MUESTRAS / SalarianEnVivo::MUESTRAS_VENTANA;
+constexpr uint8_t N_PAQUETES_TRAZA = 2 * N_VENTANAS;
 static_assert(N_MUESTRAS % SalarianEnVivo::MUESTRAS_VENTANA == 0,
               "La toma debe contener ventanas completas");
 static_assert(FS_HZ == SalarianEnVivo::FS_HZ && N_MUESTRAS <= SalarianEnVivo::MAX_MUESTRAS,
@@ -66,6 +67,7 @@ BLECharacteristic resultadoChar("7a1c0007-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead,
 BLECharacteristic historialChar("7a1c0008-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, RESULTADO_BYTES, true);
 BLECharacteristic cargaChar("7a1c0009-5b6e-4c1d-9a3f-3f2b8c9d0001", BLEWrite, CARGA_BYTES);
 BLECharacteristic estadoCargaChar("7a1c000a-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, ESTADO_CARGA_BYTES, true);
+BLECharacteristic trazaChar("7a1c000b-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, RESULTADO_BYTES, true);
 
 constexpr uint8_t CMD_START = 0x01;
 constexpr uint8_t CMD_SEND = 0x02;    // [codigo, desde_lo, desde_hi]
@@ -74,6 +76,7 @@ constexpr uint8_t CMD_ABORT = 0x04;   // detiene envio, sin borrar muestras
 constexpr uint8_t CMD_VIVO = 0x05;    // [codigo, eje XYZ 0..2, polaridad 0:auto 1:+ 2:-]
 constexpr uint8_t CMD_HISTORIAL = 0x06; // [codigo, ventana_lo, ventana_hi]; 0 pide el resumen
 constexpr uint8_t CMD_REPRODUCIR = 0x07; // [codigo, polaridad 0:auto 1:+ 2:-, 0]
+constexpr uint8_t CMD_TRAZA = 0x08; // [codigo, paquete_lo, paquete_hi]; 0 pide el resumen
 
 uint32_t idToma = 0;
 uint32_t inicioCuentaMs = 0;
@@ -106,6 +109,8 @@ float calibracion[MUESTRAS_CALIBRACION];
 uint8_t historial[N_VENTANAS][RESULTADO_BYTES];
 uint8_t ventanasGuardadas = 0;
 uint32_t crcHistorial = 0;
+uint8_t paquetesTraza[N_PAQUETES_TRAZA][RESULTADO_BYTES];
+uint32_t crcTraza = 0;
 
 enum EstadoCarga : uint8_t { CARGA_VACIA, CARGA_EN_CURSO, CARGA_VALIDA, CARGA_CRC_ERRONEO };
 EstadoCarga estadoCarga = CARGA_VACIA;
@@ -135,18 +140,30 @@ void escribirIdentificador(uint8_t* paquete, uint16_t ventana) {
   paquete[6] = (uint8_t)(ventana >> 8);
 }
 
-void publicarResumenHistorial() {
-  // <BIHBI5x>: versión, toma, índice 0, cantidad de ventanas y CRC32 del historial.
+void publicarResumen(BLECharacteristic& destino, uint8_t cantidad, uint32_t crc) {
+  // <BIHBI8x>: versión, toma, índice 0, cantidad de paquetes y CRC32.
   uint8_t resumen[RESULTADO_BYTES] = {};
   escribirIdentificador(resumen, 0);
-  resumen[7] = ventanasGuardadas;
-  for (uint8_t j = 0; j < 4; ++j) resumen[8 + j] = (uint8_t)(crcHistorial >> (8 * j));
-  historialChar.writeValue(resumen, sizeof(resumen));
+  resumen[7] = cantidad;
+  for (uint8_t j = 0; j < 4; ++j) resumen[8 + j] = (uint8_t)(crc >> (8 * j));
+  destino.writeValue(resumen, sizeof(resumen));
+}
+
+void guardarTraza(uint16_t ventana, const float caracteristicas[4], const TrazaInferencia& traza) {
+  static_assert(sizeof(float) == 4, "El protocolo de diagnóstico usa float32");
+  // Después de los 7 bytes de identificación, el primer paquete lleva 3 float32.
+  // El segundo lleva el cuarto float32 y los int8 de entrada y salida.
+  uint8_t* primero = paquetesTraza[2 * (ventana - 1)];
+  uint8_t* segundo = paquetesTraza[2 * (ventana - 1) + 1];
+  memcpy(primero + 7, caracteristicas, 3 * sizeof(float));
+  memcpy(segundo + 7, caracteristicas + 3, sizeof(float));
+  memcpy(segundo + 11, traza.entrada, sizeof(traza.entrada));
+  memcpy(segundo + 15, traza.salida, sizeof(traza.salida));
 }
 
 void publicarResultado(EstadoResultado estadoPred, uint16_t ventana, uint8_t zancadas,
-                       uint8_t clase, const uint16_t* probabilidades) {
-  // <BIHBBB3Hb>: versión, toma, ventana, estado, zancadas, clase, P(clase) × 10000, signo.
+                       uint8_t clase, const uint16_t* probabilidades, uint32_t inferenciaUs) {
+  // <BIHBBB3Hb3s>: campos de la v1 más el tiempo de Invoke en µs (24 bits little-endian).
   uint8_t paquete[RESULTADO_BYTES] = {};
   escribirIdentificador(paquete, ventana);
   paquete[7] = estadoPred;
@@ -159,6 +176,8 @@ void publicarResultado(EstadoResultado estadoPred, uint16_t ventana, uint8_t zan
     }
   }
   paquete[16] = (uint8_t)signoGiro;
+  if (inferenciaUs > 0xFFFFFFUL) inferenciaUs = 0xFFFFFFUL;
+  for (uint8_t j = 0; j < 3; ++j) paquete[17 + j] = (uint8_t)(inferenciaUs >> (8 * j));
   if (modoVivo && ventana == ventanasGuardadas + 1 && ventana <= N_VENTANAS) {
     memcpy(historial[ventanasGuardadas++], paquete, sizeof(paquete));
   }
@@ -182,9 +201,9 @@ void procesarRanuraVivo(uint16_t ranura) {
     if (ranura + 1 == MUESTRAS_CALIBRACION) {
       std::sort(calibracion, calibracion + MUESTRAS_CALIBRACION);
       signoGiro = percentilCalibracion(0.99f) >= -percentilCalibracion(0.01f) ? 1 : -1;
-      publicarResultado(CALIBRADO, ventana, 0, 255, nullptr);
+      publicarResultado(CALIBRADO, ventana, 0, 255, nullptr, 0);
     } else if ((ranura + 1) % SalarianEnVivo::MUESTRAS_VENTANA == 0) {
-      publicarResultado(CALIBRANDO, ventana, 0, 255, nullptr);
+      publicarResultado(CALIBRANDO, ventana, 0, 255, nullptr, 0);
     }
     return;
   }
@@ -192,15 +211,19 @@ void procesarRanuraVivo(uint16_t ranura) {
   VentanaSalarian resumen;
   if (!detector.agregar(signoGiro * giroDps, resumen)) return;
   if (!resumen.zancadas) {
-    publicarResultado(SIN_ZANCADAS, ventana, 0, 255, nullptr);
+    publicarResultado(SIN_ZANCADAS, ventana, 0, 255, nullptr, 0);
     return;
   }
   uint8_t clase;
   uint16_t probabilidades[3];
-  if (predecirTerreno(resumen.caracteristicas, clase, probabilidades)) {
-    publicarResultado(PREDICCION, ventana, resumen.zancadas, clase, probabilidades);
+  uint32_t inferenciaUs = 0;
+  TrazaInferencia traza;
+  if (predecirTerreno(resumen.caracteristicas, clase, probabilidades, inferenciaUs,
+                      reproduciendoCSV ? &traza : nullptr)) {
+    if (reproduciendoCSV) guardarTraza(ventana, resumen.caracteristicas, traza);
+    publicarResultado(PREDICCION, ventana, resumen.zancadas, clase, probabilidades, inferenciaUs);
   } else {
-    publicarResultado(ERROR_MODELO, ventana, resumen.zancadas, 255, nullptr);
+    publicarResultado(ERROR_MODELO, ventana, resumen.zancadas, 255, nullptr, 0);
   }
 }
 
@@ -315,12 +338,20 @@ void iniciarToma(bool vivo, uint8_t eje, int8_t signo, bool reproducir) {
   detector.reiniciar();
   ventanasGuardadas = 0;
   crcHistorial = 0;
-  publicarResumenHistorial();
+  publicarResumen(historialChar, 0, 0);
+  if (reproducir) {
+    crcTraza = 0;
+    memset(paquetesTraza, 0, sizeof(paquetesTraza));
+    for (uint16_t i = 0; i < N_PAQUETES_TRAZA; ++i) {
+      escribirIdentificador(paquetesTraza[i], i + 1);
+    }
+  }
+  publicarResumen(trazaChar, 0, 0);
   EstadoResultado inicial = SIN_TOMA_VIVA;
   if (vivo) {
     inicial = !modeloListo ? ERROR_MODELO : (signo == 0 ? CALIBRANDO : PREPARANDO);
   }
-  publicarResultado(inicial, 0, 0, 255, nullptr);
+  publicarResultado(inicial, 0, 0, 255, nullptr, 0);
   muestrasTomadas = huecosRellenados = 0;
   aceleracionReutilizada = giroReutilizado = 0;
   retrasoMaxUs = duracionRealMs = 0;
@@ -361,7 +392,11 @@ void finalizarGrabacion() {
   if (ventanasGuardadas == N_VENTANAS) {
     crcHistorial = calcularCRC32(reinterpret_cast<const uint8_t*>(historial), sizeof(historial));
   }
-  publicarResumenHistorial();
+  publicarResumen(historialChar, ventanasGuardadas, crcHistorial);
+  if (reproduciendoCSV && ventanasGuardadas == N_VENTANAS) {
+    crcTraza = calcularCRC32(reinterpret_cast<const uint8_t*>(paquetesTraza), sizeof(paquetesTraza));
+    publicarResumen(trazaChar, N_PAQUETES_TRAZA, crcTraza);
+  }
   setEstado(LISTO); // aun cuando se haya perdido la conexion BLE
   if (Serial) {
     Serial.print("Toma lista #"); Serial.print(idToma);
@@ -520,8 +555,15 @@ void procesarComando() {
       break;
     case CMD_HISTORIAL:
       if (longitud == 3 && estado == LISTO && modoVivo && seq <= ventanasGuardadas) {
-        if (seq == 0) publicarResumenHistorial();
+        if (seq == 0) publicarResumen(historialChar, ventanasGuardadas, crcHistorial);
         else historialChar.writeValue(historial[seq - 1], RESULTADO_BYTES);
+      }
+      break;
+    case CMD_TRAZA:
+      if (longitud == 3 && estado == LISTO && reproduciendoCSV &&
+          ventanasGuardadas == N_VENTANAS && seq <= N_PAQUETES_TRAZA) {
+        if (seq == 0) publicarResumen(trazaChar, N_PAQUETES_TRAZA, crcTraza);
+        else trazaChar.writeValue(paquetesTraza[seq - 1], RESULTADO_BYTES);
       }
       break;
     case CMD_SEND:
@@ -570,12 +612,14 @@ void setup() {
   servicio.addCharacteristic(historialChar);
   servicio.addCharacteristic(cargaChar);
   servicio.addCharacteristic(estadoCargaChar);
+  servicio.addCharacteristic(trazaChar);
   BLE.addService(servicio);
 
   uint8_t crcVacio[4] = {0, 0, 0, 0};
   crcChar.writeValue(crcVacio, sizeof(crcVacio));
-  publicarResultado(SIN_TOMA_VIVA, 0, 0, 255, nullptr);
-  publicarResumenHistorial();
+  publicarResultado(SIN_TOMA_VIVA, 0, 0, 255, nullptr, 0);
+  publicarResumen(historialChar, 0, 0);
+  publicarResumen(trazaChar, 0, 0);
   publicarEstadoCarga();
   actualizarMeta();
   setEstado(REPOSO);

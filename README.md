@@ -112,6 +112,8 @@ Durante un corte de BLE, el Arduino sigue procesando y guarda en RAM el resultad
 
 Al terminar los 30 s y recuperar el enlace, Python descarga las **12 ventanas en orden**, verifica el historial con CRC32 y lo muestra completo. El historial incluye tanto las ventanas que se mostraron en vivo como las que transcurrieron durante el corte.
 
+Cada predicción muestra el tiempo de inferencia en milisegundos, medido con el reloj del Arduino durante la ejecución de la MLP. La medición cubre la llamada a `Invoke()`. El muestreo, Salarian, la preparación de la entrada y la comunicación BLE quedan fuera de ese intervalo. Al final, Python calcula el promedio y el tiempo acumulado a partir del historial verificado y de las ventanas que sí se clasificaron.
+
 Si cerraste Python o se agotó el tiempo de reconexión, ejecuta `python Data_adquisition/Bleak.py --recuperar-vivo` para recuperar la toma mientras la placa siga encendida y no hayas iniciado otra.
 
 El modo de adquisición original se sigue ejecutando con `--persona` y `--actividad`. Si indicas ambos en `--en-vivo`, Python descarga el crudo después del historial con su propia verificación CRC32. Úsalos cuando toda la toma corresponda a la actividad indicada.
@@ -132,3 +134,5 @@ python Data_adquisition/Bleak.py \
 Usa `--referencia` con una toma de caminata en plano de la misma tibia y el mismo montaje. También puedes indicar `--signo 1` o `--signo -1` si ya conoces la polaridad. Con `--signo auto` y sin referencia, los primeros 5 s del archivo se reservan para calibrarla, así que deben corresponder a caminata en plano.
 
 Después de cargar el archivo y de la cuenta atrás, el Arduino reproduce la señal durante 30 s. Ejecuta Salarian y el modelo en la placa, y Python muestra las predicciones conforme se cierran las ventanas de 2.5 s. Durante esta reproducción se aplica el mismo comportamiento de [reconexión e historial](#reconexión-e-historial-de-la-toma) que en `--en-vivo`. `--recuperar-vivo` también permite recuperar una reproducción que siga en RAM.
+
+Con el sketch actualizado y el entorno de entrenamiento activo, añade `--diagnostico` al comando de reproducción para comparar el Nano con Python. Al final se recuperan las cuatro características y los tensores `int8` de la placa mediante BLE con verificación CRC32. La consola muestra qué coincide por ventana. Python también ejecuta el modelo cuantizado con la entrada del Nano para comprobar si ambos obtienen la misma clase con los mismos valores.

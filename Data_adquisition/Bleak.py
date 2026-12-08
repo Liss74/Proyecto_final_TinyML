@@ -23,6 +23,7 @@ import zlib
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 from bleak import BleakClient, BleakScanner
@@ -38,16 +39,19 @@ UUID_RESULTADO = "7a1c0007-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_HISTORIAL = "7a1c0008-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_CARGA = "7a1c0009-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_ESTADO_CARGA = "7a1c000a-5b6e-4c1d-9a3f-3f2b8c9d0001"
+UUID_TRAZA = "7a1c000b-5b6e-4c1d-9a3f-3f2b8c9d0001"
 CMD_START, CMD_SEND, CMD_RESEND, CMD_ABORT, CMD_VIVO, CMD_HISTORIAL, CMD_REPRODUCIR = range(1, 8)
+CMD_TRAZA = 8
 CARGA_VACIA, CARGA_EN_CURSO, CARGA_VALIDA, CARGA_CRC_ERRONEO = range(4)
 INICIAR_CARGA, CARGAR_MUESTRAS = 1, 2
 FORMATO_ESTADO_CARGA = struct.Struct("<BIHBI")
 MUESTRAS_POR_BLOQUE = 8
 PREPARANDO, CALIBRANDO, CALIBRADO, PREDICCION, SIN_ZANCADAS, ERROR_MODELO, SIN_TOMA_VIVA = range(7)
-VERSION_RESULTADO = 1
-FORMATO_RESULTADO = struct.Struct("<BIHBBB3Hb")
+VERSION_RESULTADO = 2
+FORMATO_RESULTADO = struct.Struct("<BIHBBB3Hb3s")
+FORMATOS_RESULTADO = {1: struct.Struct("<BIHBBB3Hb"), VERSION_RESULTADO: FORMATO_RESULTADO}
 PREFIJO_HISTORIAL = struct.Struct("<BIH")
-FORMATO_RESUMEN = struct.Struct("<BIHBI5x")
+FORMATO_RESUMEN = struct.Struct("<BIHBI")  # Campos comunes a ambos tamaños de historial.
 CLASES_VIVO = ("FE (caminar en plano)", "StrU (subir escaleras)", "StrD (bajar escaleras)")
 VENTANA_S = 2.5
 REPOSO, CUENTA_ATRAS, GRABANDO, LISTO, ENVIANDO = range(5)
@@ -76,6 +80,16 @@ class ConexionPerdida(ConnectionError):
 
 class FirmwareIncompatible(RuntimeError):
     pass
+
+
+def formato_resultado(datos):
+    version = datos[0] if datos else None
+    formato = FORMATOS_RESULTADO.get(version)
+    if formato is None or len(datos) != formato.size:
+        raise FirmwareIncompatible(
+            f"Formato de resultado incompatible (versión {version}, {len(datos)} bytes)."
+        )
+    return formato
 
 
 @dataclass(frozen=True)
@@ -110,23 +124,21 @@ class ResultadoVivo:
     clase: int
     probabilidades: tuple
     signo: int
+    inferencia_us: Optional[int] = None
 
     @classmethod
     def desde_bytes(cls, datos):
-        if len(datos) != FORMATO_RESULTADO.size:
-            raise FirmwareIncompatible("Formato de resultado en vivo incompatible.")
-        version, toma, ventana, estado, zancadas, clase, p0, p1, p2, signo = (
-            FORMATO_RESULTADO.unpack(datos)
+        _, toma, ventana, estado, zancadas, clase, p0, p1, p2, signo, *tiempo = (
+            formato_resultado(datos).unpack(datos)
         )
-        if version != VERSION_RESULTADO:
-            raise FirmwareIncompatible(f"Versión de resultado en vivo incompatible: {version}")
         if estado not in range(7) or signo not in (-1, 0, 1) or ventana > N_VENTANAS:
             raise RuntimeError("El Arduino publicó un estado de inferencia desconocido.")
         if estado == PREDICCION and (
             not 0 <= clase < len(CLASES_VIVO) or not zancadas or max(p0, p1, p2) > 10000
         ):
             raise RuntimeError("El Arduino publicó una predicción inválida.")
-        return cls(toma, ventana, estado, zancadas, clase, (p0, p1, p2), signo)
+        inferencia_us = int.from_bytes(tiempo[0], "little") if tiempo and estado == PREDICCION else None
+        return cls(toma, ventana, estado, zancadas, clase, (p0, p1, p2), signo, inferencia_us)
 
 
 @dataclass(frozen=True)
@@ -329,15 +341,18 @@ class Sesion:
 
         return ResultadoVivo.desde_bytes(await self._operacion(leer))
 
-    async def historial(self):
+    async def historial(self, *, traza=False):
+        uuid = UUID_TRAZA if traza else UUID_HISTORIAL
+
         async def leer(cliente):
-            if not cliente.services.get_characteristic(UUID_HISTORIAL):
+            if not cliente.services.get_characteristic(uuid):
+                if traza:
+                    raise FirmwareIncompatible("Carga el sketch actualizado para usar --diagnostico.")
                 raise FirmwareIncompatible("Carga el sketch actualizado con historial de predicciones.")
-            return await cliente.read_gatt_char(UUID_HISTORIAL)
+            return await cliente.read_gatt_char(uuid)
 
         paquete = bytes(await self._operacion(leer))
-        if len(paquete) != FORMATO_RESULTADO.size:
-            raise RuntimeError("Tamaño de paquete de historial inválido.")
+        formato_resultado(paquete)
         return paquete
 
     async def estado_carga(self, requerida=True):
@@ -730,7 +745,10 @@ def mostrar_resultado(resultado, resumen=False):
     elif resultado.estado == PREDICCION:
         nombre = CLASES_VIVO[resultado.clase]
         probabilidad = resultado.probabilidades[resultado.clase] / 100
-        print(f"  {intervalo} {nombre} | {probabilidad:.1f} % | {resultado.zancadas} zancadas", flush=True)
+        linea = f"  {intervalo} {nombre} | {probabilidad:.1f} % | {resultado.zancadas} zancadas"
+        if resultado.inferencia_us is not None:
+            linea += f" | inferencia {resultado.inferencia_us / 1000:.3f} ms"
+        print(linea, flush=True)
     elif resultado.estado == ERROR_MODELO:
         if resultado.ventana == 0:
             raise RuntimeError("El Arduino no pudo inicializar el modelo. Revisa su monitor serie.")
@@ -763,18 +781,16 @@ async def seguir_toma_vivo(sesion, id_toma):
     raise TimeoutError("El Arduino no confirmó el final de la toma en vivo.")
 
 
-async def pedir_ventana_historial(sesion, id_toma, ventana):
+async def pedir_ventana_historial(sesion, id_toma, ventana, *, traza=False):
     for _ in range(4):
         try:
             await sesion.conectar()
             if (await sesion.meta()).id_toma != id_toma:
                 raise RuntimeError("El Arduino dejó de tener la toma esperada en RAM.")
-            await sesion.comando(CMD_HISTORIAL, ventana)
+            await sesion.comando(CMD_TRAZA if traza else CMD_HISTORIAL, ventana)
             for _ in range(6):
-                paquete = await sesion.historial()
-                version, toma, indice = PREFIJO_HISTORIAL.unpack_from(paquete)
-                if version != VERSION_RESULTADO:
-                    raise FirmwareIncompatible("Versión de historial incompatible.")
+                paquete = await sesion.historial(traza=traza)
+                _, toma, indice = PREFIJO_HISTORIAL.unpack_from(paquete)
                 if toma != id_toma:
                     raise RuntimeError("El historial pertenece a otra toma.")
                 if indice == ventana:
@@ -784,32 +800,61 @@ async def pedir_ventana_historial(sesion, id_toma, ventana):
         except ConexionPerdida:
             print(f"  [BLE] Reconectando para recuperar el índice {ventana} del historial...", flush=True)
             await sesion.cerrar()
-    raise RuntimeError(
-        f"No se recibió el índice {ventana}. Vuelve a ejecutar con --recuperar-vivo."
-    )
+    recuperar = "--reproducir-csv … --diagnostico" if traza else "--recuperar-vivo"
+    raise RuntimeError(f"No se recibió el índice {ventana}. Vuelve a ejecutar con {recuperar}.")
 
 
-async def descargar_historial(sesion, id_toma):
-    print(f"  Recuperando las predicciones de la toma #{id_toma}...")
+async def descargar_paquetes_historial(sesion, id_toma, *, traza=False):
+    esperados = N_VENTANAS * 2 if traza else N_VENTANAS
+    nombre = "diagnóstico" if traza else "historial"
     for intento in range(2):
-        resumen = await pedir_ventana_historial(sesion, id_toma, 0)
-        _, _, _, cantidad, crc_esperado = FORMATO_RESUMEN.unpack(resumen)
-        if cantidad != N_VENTANAS:
-            raise RuntimeError(f"El Arduino conserva {cantidad}/{N_VENTANAS} ventanas de la toma.")
+        resumen = await pedir_ventana_historial(sesion, id_toma, 0, traza=traza)
+        version, _, _, cantidad, crc_esperado = FORMATO_RESUMEN.unpack_from(resumen)
+        if cantidad != esperados:
+            raise RuntimeError(f"El Arduino conserva {cantidad}/{esperados} paquetes del {nombre}.")
         paquetes = [
-            await pedir_ventana_historial(sesion, id_toma, ventana)
+            await pedir_ventana_historial(sesion, id_toma, ventana, traza=traza)
             for ventana in range(1, cantidad + 1)
         ]
         crc = zlib.crc32(b"".join(paquetes)) & 0xFFFFFFFF
         if crc == crc_esperado:
-            resultados = [ResultadoVivo.desde_bytes(paquete) for paquete in paquetes]
-            print(f"\n  Historial completo: {cantidad} ventanas en orden, CRC32={crc:08X}")
-            for resultado in resultados:
-                mostrar_resultado(resultado, resumen=True)
-            return
+            return paquetes, version, crc
         if intento == 0:
-            print("  [BLE] El CRC32 del historial no coincide; repitiendo la descarga.")
+            print(f"  [BLE] El CRC32 del {nombre} no coincide. Repitiendo la descarga.")
+    if traza:
+        raise RuntimeError("CRC32 incorrecto en el diagnóstico. Repite la reproducción del CSV.")
     raise RuntimeError("CRC32 incorrecto en el historial. Vuelve a ejecutar con --recuperar-vivo.")
+
+
+async def descargar_historial(sesion, id_toma):
+    print(f"  Recuperando las predicciones de la toma #{id_toma}...")
+    paquetes, version, crc = await descargar_paquetes_historial(sesion, id_toma)
+    resultados = [ResultadoVivo.desde_bytes(paquete) for paquete in paquetes]
+    print(f"\n  Historial completo: {len(resultados)} ventanas en orden, CRC32={crc:08X}")
+    for resultado in resultados:
+        mostrar_resultado(resultado, resumen=True)
+    tiempos = [r.inferencia_us for r in resultados if r.inferencia_us is not None]
+    if tiempos:
+        total_us = sum(tiempos)
+        promedio_ms = round(total_us / len(tiempos)) / 1000
+        print(
+            f"  Inferencia promedio {promedio_ms:.3f} ms | "
+            f"total {total_us / 1000:.3f} ms | {len(tiempos)} ventanas",
+            flush=True,
+        )
+    elif version == 1:
+        print("  Carga el firmware actualizado para medir el tiempo de inferencia.", flush=True)
+    else:
+        print("  Inferencia promedio sin ventanas clasificadas.", flush=True)
+    return resultados
+
+
+async def descargar_traza(sesion, id_toma):
+    paquetes, version, crc = await descargar_paquetes_historial(sesion, id_toma, traza=True)
+    if version != VERSION_RESULTADO or any(len(p) != FORMATO_RESULTADO.size for p in paquetes):
+        raise FirmwareIncompatible("Formato de diagnóstico desconocido.")
+    print(f"\n  Diagnóstico completo: {len(paquetes)} paquetes, CRC32={crc:08X}.")
+    return paquetes
 
 
 async def esperar_enlace_csv(sesion):
@@ -888,13 +933,15 @@ async def confirmar_reproduccion(sesion, toma, crc):
     return False
 
 
-async def iniciar_reproduccion(sesion, giro, polaridad):
+async def iniciar_reproduccion(sesion, giro, polaridad, *, diagnostico=False):
     crc = zlib.crc32(giro.tobytes()) & 0xFFFFFFFF
     toma_esperada = None
     sin_confirmacion = 0
     while True:
         try:
             await esperar_enlace_csv(sesion)
+            if diagnostico:
+                await sesion.historial(traza=True)
             if toma_esperada is not None:
                 # El Nano puede haber recibido START justo antes de perder BLE.
                 if await confirmar_reproduccion(sesion, toma_esperada, crc):
@@ -919,14 +966,15 @@ async def iniciar_reproduccion(sesion, giro, polaridad):
 
 async def completar_toma_vivo(sesion, args, toma):
     await seguir_toma_vivo(sesion, toma)
-    await descargar_historial(sesion, toma)
+    resultados = await descargar_historial(sesion, toma)
     if args.persona:
         carga = await sesion.estado_carga(requerida=False)
         if carga is not None and carga.toma_reproducida == toma:
             print("  La señal cruda de esta toma es el CSV de origen.")
-            return
+            return resultados
         datos, meta, crc = await descargar(sesion, toma)
         guardar(datos, meta, crc, Path(args.salida), args.persona, args.actividad, args.max_huecos)
+    return resultados
 
 
 async def reproducir_csv(args):
@@ -941,12 +989,23 @@ async def reproducir_csv(args):
     elif polaridad == 0:
         print("  Los primeros 5 s del CSV se usarán como referencia de caminata en plano.")
 
+    diagnostico = None
+    if args.diagnostico:
+        try:
+            from DiagnosticoMLP import DiagnosticoMLP
+        except ImportError as exc:
+            raise RuntimeError(f"Para usar --diagnostico, activa el entorno de entrenamiento: {exc}") from exc
+
+        diagnostico = DiagnosticoMLP()
     sesion = Sesion(reconexion_timeout=args.reconexion_timeout)
     try:
         for _ in range(args.tomas):
-            toma = await iniciar_reproduccion(sesion, giro, polaridad)
+            toma = await iniciar_reproduccion(sesion, giro, polaridad, diagnostico=args.diagnostico)
             print(f"  Reproducción de {args.reproducir_csv.name} en la toma #{toma} a {FS_HZ} Hz.", flush=True)
-            await completar_toma_vivo(sesion, args, toma)
+            resultados = await completar_toma_vivo(sesion, args, toma)
+            if diagnostico:
+                paquetes = await descargar_traza(sesion, toma)
+                diagnostico.comparar(giro / ESC_GIRO, polaridad, resultados, paquetes)
     finally:
         await sesion.cerrar()
 
@@ -1039,6 +1098,8 @@ if __name__ == "__main__":
     modo.add_argument("--en-vivo", action="store_true", help="Mostrar predicciones y descargar su historial")
     modo.add_argument("--recuperar-vivo", action="store_true", help="Recuperar la toma en vivo que sigue en RAM")
     modo.add_argument("--reproducir-csv", type=Path, metavar="CSV", help="Cargar un CSV y reproducirlo en el Nano")
+    p.add_argument("--diagnostico", action="store_true",
+                   help="Con --reproducir-csv, comparar características y tensores int8 del Nano con la PC")
     p.add_argument("--referencia", type=Path, metavar="CSV", help="Caminata en plano del mismo montaje para fijar el signo del CSV")
     p.add_argument("--eje", choices=("x", "y", "z"), default="y",
                    help="Eje del giroscopio alineado con el eje mediolateral de la tibia")
@@ -1052,6 +1113,8 @@ if __name__ == "__main__":
                    help="Si se repiten más de N ranuras, guardar CSV en datos/revisar/ (30 por defecto)")
     argumentos = p.parse_args()
     vivo = argumentos.en_vivo or argumentos.recuperar_vivo
+    if argumentos.diagnostico and not argumentos.reproducir_csv:
+        p.error("--diagnostico requiere --reproducir-csv.")
     if argumentos.referencia and (not argumentos.reproducir_csv or argumentos.signo != "auto"):
         p.error("--referencia requiere --reproducir-csv y --signo auto.")
     if argumentos.reproducir_csv and (argumentos.persona or argumentos.actividad):
