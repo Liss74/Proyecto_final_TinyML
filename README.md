@@ -92,3 +92,43 @@ Desde la raíz del proyecto, con NumPy, pandas y SciPy instalados, ejecuta los s
 python Scripts/Salarian_IIR.py
 python Scripts/Caracteristicas_RN.py
 ```
+
+## Demostración en tiempo real
+
+El Arduino muestrea el IMU en una cuadrícula de 100 Hz y procesa un eje del giroscopio de una sola tibia. Ejecuta Salarian con filtros IIR causales, calcula las cuatro medianas por ventana de 2.5 s y aplica la MLP `int8` en la placa. Python muestra por BLE el resultado de cada ventana. Una ventana sin zancadas completas se informa como tal.
+
+1. En Arduino IDE, abre [HAR_Nano_BLE_v3.ino](Data_adquisition/Adquisicion_datos/HAR_Nano_BLE_v3/HAR_Nano_BLE_v3.ino). Instala el núcleo **Arduino Mbed OS Nano Boards** y las bibliotecas **ArduinoBLE**, **Arduino_LSM9DS1** y **Chirale_TensorFlowLite**. Selecciona **Arduino Nano 33 BLE**, el puerto USB de la placa y pulsa **Subir**. El sketch ya incluye la cabecera del modelo cuantizado.
+2. Fija la placa en la parte inferior de la tibia izquierda o derecha. Alinea el eje seleccionado del giroscopio con el eje mediolateral de la tibia. Desde la raíz del proyecto, con `bleak` y `numpy` instalados, ejecuta el ejemplo siguiente. Cambia `--eje y` a `x` o `z` si corresponde al montaje.
+
+   ```bash
+   python Data_adquisition/Bleak.py --en-vivo --eje y
+   ```
+
+3. Después de la cuenta atrás de 3 s, camina en plano durante los primeros 5 s para calibrar la polaridad. Cuando Python confirme la calibración, prueba caminar en plano, subir y bajar escaleras. Cada toma dura 30 s. Si ya conoces la polaridad de ese montaje, puedes usar `--signo 1` o `--signo -1` para clasificar desde la primera ventana con zancadas.
+
+### Reconexión e historial de la toma
+
+Durante un corte de BLE, el Arduino sigue procesando y guarda en RAM el resultado de cada ventana. Si el enlace vuelve durante la toma, Python lee el resultado más reciente y lo muestra si corresponde a una ventana nueva. Por ejemplo, si el corte ocurre después de mostrar la ventana 3 y la conexión vuelve cuando ya terminó la 7, la vista en vivo muestra la 7 y continúa con las siguientes.
+
+Al terminar los 30 s y recuperar el enlace, Python descarga las **12 ventanas en orden**, verifica el historial con CRC32 y lo muestra completo. El historial incluye tanto las ventanas que se mostraron en vivo como las que transcurrieron durante el corte.
+
+Si cerraste Python o se agotó el tiempo de reconexión, ejecuta `python Data_adquisition/Bleak.py --recuperar-vivo` para recuperar la toma mientras la placa siga encendida y no hayas iniciado otra.
+
+El modo de adquisición original se sigue ejecutando con `--persona` y `--actividad`. Si indicas ambos en `--en-vivo`, Python descarga el crudo después del historial con su propia verificación CRC32. Úsalos cuando toda la toma corresponda a la actividad indicada.
+
+Si vuelves a cuantizar el modelo, copia la nueva [cabecera generada](Quantization/cuantizacion_mlp_int8/modelo_mlp_data.h) a la carpeta del sketch antes de compilar.
+
+### Reproducir una grabación por BLE
+
+`--reproducir-csv` acepta el formato de `Data/Raw_Data/Datos_Arduino` con 3,000 muestras en la cuadrícula de 100 Hz. Python envía el eje del giroscopio que elijas. El Arduino confirma cada bloque y verifica el CRC32 de la señal completa antes de iniciar la reproducción. Si se corta BLE antes de iniciar la reproducción, Python espera a que vuelva el enlace y reanuda la carga desde la última muestra confirmada. Solo solicita el inicio cuando el Arduino confirma las 3,000 muestras y el CRC32 del CSV. Usa Ctrl+C para cancelar la espera.
+
+```bash
+python Data_adquisition/Bleak.py \
+  --reproducir-csv Data/Raw_Data/Datos_Arduino/Persona1/Bajar_escaleras/P1_bajar_escaleras_001.csv \
+  --referencia Data/Raw_Data/Datos_Arduino/Persona1/Caminar/P1_caminar_001.csv \
+  --eje y
+```
+
+Usa `--referencia` con una toma de caminata en plano de la misma tibia y el mismo montaje. También puedes indicar `--signo 1` o `--signo -1` si ya conoces la polaridad. Con `--signo auto` y sin referencia, los primeros 5 s del archivo se reservan para calibrarla, así que deben corresponder a caminata en plano.
+
+Después de cargar el archivo y de la cuenta atrás, el Arduino reproduce la señal durante 30 s. Ejecuta Salarian y el modelo en la placa, y Python muestra las predicciones conforme se cierran las ventanas de 2.5 s. Durante esta reproducción se aplica el mismo comportamiento de [reconexión e historial](#reconexión-e-historial-de-la-toma) que en `--en-vivo`. `--recuperar-vivo` también permite recuperar una reproducción que siga en RAM.

@@ -2,7 +2,10 @@
 Incluye contadores de 3 s y 30 s en consola (sin cambiar el firmware).
 
 Instalar: pip install bleak numpy
-Ejemplo:  python Bleak_v3.py --persona P2 --actividad caminar --tomas 1
+Ejemplo:  python Bleak.py --persona P2 --actividad caminar --tomas 1
+En vivo:  python Bleak.py --en-vivo --eje y
+Recuperar predicciones: python Bleak.py --recuperar-vivo
+Reproducir: python Bleak.py --reproducir-csv toma.csv --eje y --signo 1
 
 Flujo: conectar -> START -> desconectar intencionalmente -> grabar 30 s
 sin depender de BLE -> reconectar -> transferir -> verificar CRC32 -> CSV.
@@ -12,6 +15,7 @@ Requiere HAR_Nano_BLE_v3.ino; incompatible con firmware v2.
 
 import argparse
 import asyncio
+import csv
 import json
 import struct
 import time
@@ -30,7 +34,22 @@ UUID_ESTADO  = "7a1c0003-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_DATOS   = "7a1c0004-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_CRC     = "7a1c0005-5b6e-4c1d-9a3f-3f2b8c9d0001"
 UUID_META    = "7a1c0006-5b6e-4c1d-9a3f-3f2b8c9d0001"
-CMD_START, CMD_SEND, CMD_RESEND, CMD_ABORT = 1, 2, 3, 4
+UUID_RESULTADO = "7a1c0007-5b6e-4c1d-9a3f-3f2b8c9d0001"
+UUID_HISTORIAL = "7a1c0008-5b6e-4c1d-9a3f-3f2b8c9d0001"
+UUID_CARGA = "7a1c0009-5b6e-4c1d-9a3f-3f2b8c9d0001"
+UUID_ESTADO_CARGA = "7a1c000a-5b6e-4c1d-9a3f-3f2b8c9d0001"
+CMD_START, CMD_SEND, CMD_RESEND, CMD_ABORT, CMD_VIVO, CMD_HISTORIAL, CMD_REPRODUCIR = range(1, 8)
+CARGA_VACIA, CARGA_EN_CURSO, CARGA_VALIDA, CARGA_CRC_ERRONEO = range(4)
+INICIAR_CARGA, CARGAR_MUESTRAS = 1, 2
+FORMATO_ESTADO_CARGA = struct.Struct("<BIHBI")
+MUESTRAS_POR_BLOQUE = 8
+PREPARANDO, CALIBRANDO, CALIBRADO, PREDICCION, SIN_ZANCADAS, ERROR_MODELO, SIN_TOMA_VIVA = range(7)
+VERSION_RESULTADO = 1
+FORMATO_RESULTADO = struct.Struct("<BIHBBB3Hb")
+PREFIJO_HISTORIAL = struct.Struct("<BIH")
+FORMATO_RESUMEN = struct.Struct("<BIHBI5x")
+CLASES_VIVO = ("FE (caminar en plano)", "StrU (subir escaleras)", "StrD (bajar escaleras)")
+VENTANA_S = 2.5
 REPOSO, CUENTA_ATRAS, GRABANDO, LISTO, ENVIANDO = range(5)
 NOMBRES_ESTADO = ("REPOSO", "CUENTA_ATRAS", "GRABANDO", "LISTO", "ENVIANDO")
 
@@ -38,6 +57,7 @@ FS_HZ = 100
 DURACION_S = 30
 CUENTA_ATRAS_S = 3
 N_MUESTRAS = FS_HZ * DURACION_S
+N_VENTANAS = int(DURACION_S / VENTANA_S)
 N_CANALES = 6
 PAYLOAD = 18
 N_BYTES = N_MUESTRAS * N_CANALES * 2
@@ -79,6 +99,86 @@ class Meta:
         if meta.version != 3:
             raise FirmwareIncompatible(f"Protocolo {meta.version}: se necesita firmware v3")
         return meta
+
+
+@dataclass(frozen=True)
+class ResultadoVivo:
+    id_toma: int
+    ventana: int
+    estado: int
+    zancadas: int
+    clase: int
+    probabilidades: tuple
+    signo: int
+
+    @classmethod
+    def desde_bytes(cls, datos):
+        if len(datos) != FORMATO_RESULTADO.size:
+            raise FirmwareIncompatible("Formato de resultado en vivo incompatible.")
+        version, toma, ventana, estado, zancadas, clase, p0, p1, p2, signo = (
+            FORMATO_RESULTADO.unpack(datos)
+        )
+        if version != VERSION_RESULTADO:
+            raise FirmwareIncompatible(f"Versión de resultado en vivo incompatible: {version}")
+        if estado not in range(7) or signo not in (-1, 0, 1) or ventana > N_VENTANAS:
+            raise RuntimeError("El Arduino publicó un estado de inferencia desconocido.")
+        if estado == PREDICCION and (
+            not 0 <= clase < len(CLASES_VIVO) or not zancadas or max(p0, p1, p2) > 10000
+        ):
+            raise RuntimeError("El Arduino publicó una predicción inválida.")
+        return cls(toma, ventana, estado, zancadas, clase, (p0, p1, p2), signo)
+
+
+@dataclass(frozen=True)
+class EstadoCarga:
+    crc: int
+    muestras: int
+    estado: int
+    toma_reproducida: int
+
+    @classmethod
+    def desde_bytes(cls, datos):
+        if len(datos) != FORMATO_ESTADO_CARGA.size:
+            raise FirmwareIncompatible("Formato de carga CSV incompatible.")
+        version, crc, muestras, estado, toma = FORMATO_ESTADO_CARGA.unpack(datos)
+        if version != 1:
+            raise FirmwareIncompatible("Versión de carga CSV incompatible.")
+        if (
+            estado not in range(4) or muestras > N_MUESTRAS
+            or (estado == CARGA_VACIA and muestras != 0)
+            or (estado == CARGA_EN_CURSO and muestras == N_MUESTRAS)
+            or (estado in (CARGA_VALIDA, CARGA_CRC_ERRONEO) and muestras != N_MUESTRAS)
+        ):
+            raise RuntimeError("El Arduino publicó un estado de carga inválido.")
+        return cls(crc, muestras, estado, toma)
+
+    def completa(self, crc):
+        return self.estado == CARGA_VALIDA and self.muestras == N_MUESTRAS and self.crc == crc
+
+
+def leer_giro_csv(ruta, eje):
+    columna = f"g{eje}_dps"
+    try:
+        with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+            lector = csv.DictReader(archivo)
+            if not {"t_s", columna}.issubset(lector.fieldnames or ()):
+                raise ValueError(f"se requieren las columnas t_s y {columna}")
+            datos = np.array(
+                [(float(fila["t_s"]), float(fila[columna])) for fila in lector],
+                dtype=np.float64,
+            )
+        if len(datos) != N_MUESTRAS:
+            raise ValueError(f"se esperaban {N_MUESTRAS} muestras, llegaron {len(datos)}")
+        if not np.isfinite(datos).all():
+            raise ValueError("la señal contiene valores no finitos")
+        if not np.allclose(datos[:, 0], np.arange(N_MUESTRAS) / FS_HZ, rtol=0, atol=0.0005):
+            raise ValueError("t_s debe comenzar en 0 y avanzar en pasos de 0.01 s")
+        giro = np.rint(datos[:, 1] * ESC_GIRO)
+        if np.any((giro < -32768) | (giro > 32767)):
+            raise ValueError(f"{columna} está fuera del rango de la adquisición v3")
+        return giro.astype("<i2")
+    except (OSError, ValueError, TypeError, csv.Error) as exc:
+        raise RuntimeError(f"No se pudo leer {ruta}: {exc}") from exc
 
 
 def nombre_estado(valor):
@@ -221,6 +321,39 @@ class Sesion:
         datos = await self._operacion(lambda c: c.read_gatt_char(UUID_META))
         return Meta.desde_bytes(datos)
 
+    async def resultado(self):
+        async def leer(cliente):
+            if not cliente.services.get_characteristic(UUID_RESULTADO):
+                raise FirmwareIncompatible("Carga el sketch actualizado para habilitar --en-vivo.")
+            return await cliente.read_gatt_char(UUID_RESULTADO)
+
+        return ResultadoVivo.desde_bytes(await self._operacion(leer))
+
+    async def historial(self):
+        async def leer(cliente):
+            if not cliente.services.get_characteristic(UUID_HISTORIAL):
+                raise FirmwareIncompatible("Carga el sketch actualizado con historial de predicciones.")
+            return await cliente.read_gatt_char(UUID_HISTORIAL)
+
+        paquete = bytes(await self._operacion(leer))
+        if len(paquete) != FORMATO_RESULTADO.size:
+            raise RuntimeError("Tamaño de paquete de historial inválido.")
+        return paquete
+
+    async def estado_carga(self, requerida=True):
+        async def leer(cliente):
+            if not cliente.services.get_characteristic(UUID_ESTADO_CARGA):
+                if requerida:
+                    raise FirmwareIncompatible("Carga el sketch actualizado para reproducir un CSV.")
+                return None
+            return await cliente.read_gatt_char(UUID_ESTADO_CARGA)
+
+        datos = await self._operacion(leer)
+        return None if datos is None else EstadoCarga.desde_bytes(datos)
+
+    async def enviar_carga(self, bloque):
+        await self._operacion(lambda cliente: cliente.write_gatt_char(UUID_CARGA, bloque, response=True))
+
     async def crc(self):
         datos = await self._operacion(lambda c: c.read_gatt_char(UUID_CRC))
         if len(datos) != 4:
@@ -243,7 +376,7 @@ class Sesion:
         raise ConexionPerdida("No se logró recuperar una sesión GATT válida")
 
 
-async def iniciar_toma(sesion):
+async def iniciar_toma(sesion, codigo=CMD_START, numero=None):
     await sesion.conectar()
     estado = await sesion.estado()
     meta_anterior = await sesion.meta()
@@ -264,7 +397,7 @@ async def iniciar_toma(sesion):
             if actual.id_toma != meta_anterior.id_toma:
                 return actual.id_toma, (instante_orden or time.monotonic())
             instante_orden = time.monotonic()
-            await sesion.comando(CMD_START)
+            await sesion.comando(codigo, numero)
             for _ in range(20):
                 await asyncio.sleep(0.15)
                 actual = await sesion.meta()
@@ -549,6 +682,9 @@ async def recuperar_pendiente(sesion, args, carpeta):
     estado = await sesion.estado()
     if meta.id_toma == 0 or estado == REPOSO:
         return False
+    carga = await sesion.estado_carga(requerida=False)
+    if carga is not None and carga.toma_reproducida == meta.id_toma:
+        return False
     if estado in (CUENTA_ATRAS, GRABANDO):
         print(f"  Se detectó una grabación #{meta.id_toma} todavía en curso.")
         await esperar_toma_lista(sesion, meta.id_toma, timeout=60)
@@ -573,7 +709,280 @@ async def recuperar_pendiente(sesion, args, carpeta):
     return True
 
 
+def mostrar_resultado(resultado, resumen=False):
+    inicio = (resultado.ventana - 1) * VENTANA_S
+    intervalo = f"[{inicio:04.1f}–{inicio + VENTANA_S:04.1f} s]"
+    if resultado.estado == CALIBRANDO:
+        if resultado.ventana == 0:
+            print("  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.", flush=True)
+        else:
+            print(f"  {intervalo} Calibrando la polaridad.", flush=True)
+    elif resultado.estado == CALIBRADO:
+        mensaje = f"Polaridad calibrada ({resultado.signo:+d})."
+        if resumen:
+            print(f"  {intervalo} {mensaje}", flush=True)
+        else:
+            print(f"  {mensaje} Ya puedes cambiar de actividad.", flush=True)
+    elif resultado.estado == PREPARANDO:
+        print(f"  Preparando toma en vivo, signo {resultado.signo:+d}.", flush=True)
+    elif resultado.estado == SIN_ZANCADAS:
+        print(f"  {intervalo} Sin zancadas completas.", flush=True)
+    elif resultado.estado == PREDICCION:
+        nombre = CLASES_VIVO[resultado.clase]
+        probabilidad = resultado.probabilidades[resultado.clase] / 100
+        print(f"  {intervalo} {nombre} | {probabilidad:.1f} % | {resultado.zancadas} zancadas", flush=True)
+    elif resultado.estado == ERROR_MODELO:
+        if resultado.ventana == 0:
+            raise RuntimeError("El Arduino no pudo inicializar el modelo. Revisa su monitor serie.")
+        print(f"  {intervalo} Falló la inferencia.", flush=True)
+
+
+async def seguir_toma_vivo(sesion, id_toma):
+    ultima_ventana = -1
+    limite = time.monotonic() + CUENTA_ATRAS_S + DURACION_S + sesion.reconexion_timeout + 10
+    while time.monotonic() < limite:
+        try:
+            estado = await sesion.estado()
+            resultado = await sesion.resultado()
+        except ConexionPerdida:
+            print("  [BLE] Reconectando para leer el último resultado de la misma toma...", flush=True)
+            await sesion.cerrar()
+            await sesion.conectar()
+            continue
+
+        if resultado.id_toma != id_toma or estado == REPOSO or resultado.estado == SIN_TOMA_VIVA:
+            raise RuntimeError("La placa se reinició o cambió de toma durante la demostración.")
+        if resultado.ventana > ultima_ventana:
+            if ultima_ventana >= 0 and resultado.ventana > ultima_ventana + 1:
+                print("  [BLE] La vista en vivo se reanuda. Las ventanas omitidas se leerán al final.", flush=True)
+            mostrar_resultado(resultado)
+            ultima_ventana = resultado.ventana
+        if estado == LISTO:
+            return
+        await asyncio.sleep(0.3)
+    raise TimeoutError("El Arduino no confirmó el final de la toma en vivo.")
+
+
+async def pedir_ventana_historial(sesion, id_toma, ventana):
+    for _ in range(4):
+        try:
+            await sesion.conectar()
+            if (await sesion.meta()).id_toma != id_toma:
+                raise RuntimeError("El Arduino dejó de tener la toma esperada en RAM.")
+            await sesion.comando(CMD_HISTORIAL, ventana)
+            for _ in range(6):
+                paquete = await sesion.historial()
+                version, toma, indice = PREFIJO_HISTORIAL.unpack_from(paquete)
+                if version != VERSION_RESULTADO:
+                    raise FirmwareIncompatible("Versión de historial incompatible.")
+                if toma != id_toma:
+                    raise RuntimeError("El historial pertenece a otra toma.")
+                if indice == ventana:
+                    return paquete
+                # El Arduino puede tardar un ciclo en publicar la respuesta.
+                await asyncio.sleep(0.08)
+        except ConexionPerdida:
+            print(f"  [BLE] Reconectando para recuperar el índice {ventana} del historial...", flush=True)
+            await sesion.cerrar()
+    raise RuntimeError(
+        f"No se recibió el índice {ventana}. Vuelve a ejecutar con --recuperar-vivo."
+    )
+
+
+async def descargar_historial(sesion, id_toma):
+    print(f"  Recuperando las predicciones de la toma #{id_toma}...")
+    for intento in range(2):
+        resumen = await pedir_ventana_historial(sesion, id_toma, 0)
+        _, _, _, cantidad, crc_esperado = FORMATO_RESUMEN.unpack(resumen)
+        if cantidad != N_VENTANAS:
+            raise RuntimeError(f"El Arduino conserva {cantidad}/{N_VENTANAS} ventanas de la toma.")
+        paquetes = [
+            await pedir_ventana_historial(sesion, id_toma, ventana)
+            for ventana in range(1, cantidad + 1)
+        ]
+        crc = zlib.crc32(b"".join(paquetes)) & 0xFFFFFFFF
+        if crc == crc_esperado:
+            resultados = [ResultadoVivo.desde_bytes(paquete) for paquete in paquetes]
+            print(f"\n  Historial completo: {cantidad} ventanas en orden, CRC32={crc:08X}")
+            for resultado in resultados:
+                mostrar_resultado(resultado, resumen=True)
+            return
+        if intento == 0:
+            print("  [BLE] El CRC32 del historial no coincide; repitiendo la descarga.")
+    raise RuntimeError("CRC32 incorrecto en el historial. Vuelve a ejecutar con --recuperar-vivo.")
+
+
+async def esperar_enlace_csv(sesion):
+    while True:
+        try:
+            await sesion.conectar()
+            return
+        except ConexionPerdida:
+            print("  [BLE] Sigo esperando al Nano para continuar con el CSV (Ctrl+C para cancelar).", flush=True)
+            await asyncio.sleep(1)
+
+
+async def esperar_carga(sesion, crc, condicion):
+    for _ in range(12):
+        carga = await sesion.estado_carga()
+        if carga.crc == crc and condicion(carga):
+            return carga
+        await asyncio.sleep(0.08)
+    raise TimeoutError("La placa no confirmó el bloque del CSV.")
+
+
+async def cargar_giro(sesion, giro):
+    datos = giro.tobytes()
+    crc = zlib.crc32(datos) & 0xFFFFFFFF
+    fallos_crc = 0
+    fallos_confirmacion = 0
+    while True:
+        try:
+            await esperar_enlace_csv(sesion)
+            if await sesion.estado() not in (REPOSO, LISTO):
+                raise RuntimeError("Espera a que el Arduino termine la toma o descarga actual.")
+            carga = await sesion.estado_carga()
+            if carga.crc != crc or carga.estado in (CARGA_VACIA, CARGA_CRC_ERRONEO):
+                await sesion.enviar_carga(struct.pack("<BI", INICIAR_CARGA, crc))
+                carga = await esperar_carga(sesion, crc, lambda c: c.estado == CARGA_EN_CURSO)
+
+            if carga.estado == CARGA_EN_CURSO:
+                print(f"  Cargando CSV desde la muestra {carga.muestras}/{N_MUESTRAS}...", flush=True)
+            while carga.estado == CARGA_EN_CURSO:
+                inicio = carga.muestras
+                fin = min(inicio + MUESTRAS_POR_BLOQUE, N_MUESTRAS)
+                bloque = struct.pack("<BH", CARGAR_MUESTRAS, inicio) + datos[inicio * 2:fin * 2]
+                await sesion.enviar_carga(bloque)
+                carga = await esperar_carga(sesion, crc, lambda c: c.muestras == fin)
+                fallos_confirmacion = 0
+                if fin % 600 == 0:
+                    print(f"  Arduino confirmó {fin}/{N_MUESTRAS} muestras.", flush=True)
+
+            if carga.completa(crc):
+                print(f"  CSV completo en la placa, CRC32={crc:08X}.", flush=True)
+                return
+            fallos_crc += 1
+            if fallos_crc == 2:
+                raise RuntimeError("La placa rechazó el CRC32 del CSV tras repetir la carga.")
+            print("  [BLE] CRC32 incorrecto; repitiendo la carga.", flush=True)
+        except ConexionPerdida as exc:
+            fallos_confirmacion = 0
+            print(f"  [BLE] {exc} Esperando la reconexión para continuar la carga.", flush=True)
+            await sesion.cerrar()
+        except TimeoutError:
+            fallos_confirmacion += 1
+            if fallos_confirmacion == 6:
+                raise RuntimeError("La placa no confirmó el bloque del CSV. Repite el comando para continuar.")
+            print("  [BLE] Reabriendo el enlace para comprobar qué muestras conserva la placa.", flush=True)
+            await sesion.cerrar()
+
+
+async def confirmar_reproduccion(sesion, toma, crc):
+    for _ in range(20):
+        carga = await sesion.estado_carga()
+        if not carga.completa(crc):
+            return False
+        if carga.toma_reproducida == toma and (await sesion.meta()).id_toma == toma:
+            return True
+        await asyncio.sleep(0.15)
+    return False
+
+
+async def iniciar_reproduccion(sesion, giro, polaridad):
+    crc = zlib.crc32(giro.tobytes()) & 0xFFFFFFFF
+    toma_esperada = None
+    sin_confirmacion = 0
+    while True:
+        try:
+            await esperar_enlace_csv(sesion)
+            if toma_esperada is not None:
+                # El Nano puede haber recibido START justo antes de perder BLE.
+                if await confirmar_reproduccion(sesion, toma_esperada, crc):
+                    return toma_esperada
+                toma_esperada = None
+                sin_confirmacion += 1
+                if sin_confirmacion == 3:
+                    raise RuntimeError("El Arduino no confirmó el inicio de la reproducción.")
+
+            await cargar_giro(sesion, giro)
+            meta = await sesion.meta()
+            # Revalidar en la sesión que va a enviar START. Un reinicio puede borrar la RAM.
+            if not (await sesion.estado_carga()).completa(crc):
+                continue
+            sesion.rx.nueva_toma()
+            toma_esperada = (meta.id_toma + 1) & 0xFFFFFFFF
+            await sesion.comando(CMD_REPRODUCIR, polaridad)
+        except ConexionPerdida:
+            print("  [BLE] Esperando la reconexión para verificar la carga y el inicio.", flush=True)
+            await sesion.cerrar()
+
+
+async def completar_toma_vivo(sesion, args, toma):
+    await seguir_toma_vivo(sesion, toma)
+    await descargar_historial(sesion, toma)
+    if args.persona:
+        carga = await sesion.estado_carga(requerida=False)
+        if carga is not None and carga.toma_reproducida == toma:
+            print("  La señal cruda de esta toma es el CSV de origen.")
+            return
+        datos, meta, crc = await descargar(sesion, toma)
+        guardar(datos, meta, crc, Path(args.salida), args.persona, args.actividad, args.max_huecos)
+
+
+async def reproducir_csv(args):
+    giro = leer_giro_csv(args.reproducir_csv, args.eje)
+    signos = {"auto": 0, "1": 1, "-1": 2}
+    polaridad = signos[args.signo]
+    if args.referencia:
+        referencia = leer_giro_csv(args.referencia, args.eje)
+        p01, p99 = np.quantile(referencia, [0.01, 0.99])
+        polaridad = 1 if p99 >= -p01 else 2
+        print(f"  Polaridad de la referencia de caminata: {'+1' if polaridad == 1 else '-1'}.")
+    elif polaridad == 0:
+        print("  Los primeros 5 s del CSV se usarán como referencia de caminata en plano.")
+
+    sesion = Sesion(reconexion_timeout=args.reconexion_timeout)
+    try:
+        for _ in range(args.tomas):
+            toma = await iniciar_reproduccion(sesion, giro, polaridad)
+            print(f"  Reproducción de {args.reproducir_csv.name} en la toma #{toma} a {FS_HZ} Hz.", flush=True)
+            await completar_toma_vivo(sesion, args, toma)
+    finally:
+        await sesion.cerrar()
+
+
+async def demostrar(args):
+    sesion = Sesion(reconexion_timeout=args.reconexion_timeout)
+    eje = "xyz".index(args.eje)
+    polaridad = {"auto": 0, "1": 1, "-1": 2}[args.signo]
+    try:
+        await sesion.conectar(timeout=60)
+        await sesion.historial()  # Verifica compatibilidad antes de iniciar una toma.
+        if args.recuperar_vivo:
+            estado = await sesion.estado()
+            resultado = await sesion.resultado()
+            if estado == REPOSO or resultado.estado == SIN_TOMA_VIVA:
+                raise RuntimeError("La placa no tiene una toma en vivo para recuperar.")
+            if estado == ENVIANDO:
+                await detener_envio_si_necesario(sesion)
+            await completar_toma_vivo(sesion, args, resultado.id_toma)
+            return
+
+        for _ in range(args.tomas):
+            toma, _ = await iniciar_toma(sesion, CMD_VIVO, eje | (polaridad << 8))
+            print(f"  Toma en vivo #{toma}. Cuenta atrás de {CUENTA_ATRAS_S} s.")
+            await completar_toma_vivo(sesion, args, toma)
+    finally:
+        await sesion.cerrar()
+
+
 async def main(args):
+    if args.reproducir_csv:
+        await reproducir_csv(args)
+        return
+    if args.en_vivo or args.recuperar_vivo:
+        await demostrar(args)
+        return
     carpeta = Path(args.salida)
     carpeta.mkdir(parents=True, exist_ok=True)
     sesion = Sesion(reconexion_timeout=args.reconexion_timeout)
@@ -624,18 +1033,38 @@ async def main(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Adquisición HAR autónoma + reconexión BLE")
-    p.add_argument("--persona", required=True)
-    p.add_argument("--actividad", required=True, choices=ACTIVIDADES)
+    p.add_argument("--persona")
+    p.add_argument("--actividad", choices=ACTIVIDADES)
+    modo = p.add_mutually_exclusive_group()
+    modo.add_argument("--en-vivo", action="store_true", help="Mostrar predicciones y descargar su historial")
+    modo.add_argument("--recuperar-vivo", action="store_true", help="Recuperar la toma en vivo que sigue en RAM")
+    modo.add_argument("--reproducir-csv", type=Path, metavar="CSV", help="Cargar un CSV y reproducirlo en el Nano")
+    p.add_argument("--referencia", type=Path, metavar="CSV", help="Caminata en plano del mismo montaje para fijar el signo del CSV")
+    p.add_argument("--eje", choices=("x", "y", "z"), default="y",
+                   help="Eje del giroscopio alineado con el eje mediolateral de la tibia")
+    p.add_argument("--signo", choices=("auto", "1", "-1"), default="auto",
+                   help="Calibrar con 5 s de marcha en plano o fijar una polaridad ya conocida")
     p.add_argument("--tomas", type=int, default=1)
     p.add_argument("--salida", default="datos")
     p.add_argument("--reconexion-timeout", type=float, default=240,
-                   help="Máximo de segundos buscando de nuevo la placa (240 por defecto)")
+                   help="Segundos por búsqueda de la placa (240 por defecto); la carga CSV sigue esperando.")
     p.add_argument("--max-huecos", type=int, default=30,
                    help="Si se repiten más de N ranuras, guardar CSV en datos/revisar/ (30 por defecto)")
     argumentos = p.parse_args()
+    vivo = argumentos.en_vivo or argumentos.recuperar_vivo
+    if argumentos.referencia and (not argumentos.reproducir_csv or argumentos.signo != "auto"):
+        p.error("--referencia requiere --reproducir-csv y --signo auto.")
+    if argumentos.reproducir_csv and (argumentos.persona or argumentos.actividad):
+        p.error("--reproducir-csv usa un archivo existente; omite --persona y --actividad.")
+    if not (vivo or argumentos.reproducir_csv) and not (argumentos.persona and argumentos.actividad):
+        p.error("La adquisición requiere --persona y --actividad.")
+    if vivo and bool(argumentos.persona) != bool(argumentos.actividad):
+        p.error("Para descargar el crudo después de la demostración, indica --persona y --actividad.")
     if argumentos.tomas < 1 or argumentos.reconexion_timeout < 1 or argumentos.max_huecos < 0:
         p.error("--tomas>=1, --reconexion-timeout>=1 y --max-huecos>=0")
     try:
         asyncio.run(main(argumentos))
     except KeyboardInterrupt:
         print("\nInterrumpido. La RAM de la placa conserva la toma hasta que se reinicie.")
+    except (RuntimeError, ConexionPerdida, TimeoutError) as exc:
+        p.exit(1, f"ERROR: {exc}\n")

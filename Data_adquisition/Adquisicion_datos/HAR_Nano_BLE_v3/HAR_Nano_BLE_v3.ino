@@ -2,6 +2,9 @@
 #include <Arduino_LSM9DS1.h>
 #include <math.h>
 #include <string.h>
+#include <algorithm>
+#include "ModeloEnVivo.h"
+#include "SalarianEnVivo.h"
 
 // HAR-Nano BLE v3 | Nano 33 BLE Sense original (LSM9DS1)
 // La adquisicion NO depende de que exista una conexion Bluetooth.
@@ -23,6 +26,21 @@ constexpr uint8_t META_VERSION = 3;
 constexpr uint8_t META_BYTES = 19;
 constexpr uint32_t POLL_GRABACION_MS = 100;  // BLE es secundario durante la adquisicion
 
+constexpr uint16_t MUESTRAS_CALIBRACION = 5 * FS_HZ;
+constexpr uint8_t RESULTADO_VERSION = 1;
+constexpr uint8_t RESULTADO_BYTES = 17;
+constexpr uint8_t CARGA_BYTES = 19; // operación, índice de muestra y hasta ocho int16.
+constexpr uint8_t ESTADO_CARGA_BYTES = 12;
+constexpr uint8_t INICIAR_CARGA = 1;
+constexpr uint8_t CARGAR_MUESTRAS = 2;
+constexpr uint8_t N_VENTANAS = N_MUESTRAS / SalarianEnVivo::MUESTRAS_VENTANA;
+static_assert(N_MUESTRAS % SalarianEnVivo::MUESTRAS_VENTANA == 0,
+              "La toma debe contener ventanas completas");
+static_assert(FS_HZ == SalarianEnVivo::FS_HZ && N_MUESTRAS <= SalarianEnVivo::MAX_MUESTRAS,
+              "El detector requiere 100 Hz y tomas de hasta 30 s");
+static_assert(MUESTRAS_CALIBRACION % SalarianEnVivo::MUESTRAS_VENTANA == 0,
+              "La calibración debe terminar al final de una ventana");
+
 constexpr float ESC_ACEL = 1000.0f;   // g => mg
 constexpr float ESC_GIRO = 10.0f;     // grados/s => decimas
 
@@ -43,10 +61,19 @@ BLECharacteristic datosChar("7a1c0004-5b6e-4c1d-9a3f-3f2b8c9d0001", BLENotify, 2
 BLECharacteristic crcChar("7a1c0005-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, 4);
 BLECharacteristic metaChar("7a1c0006-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, META_BYTES);
 
+// Resultado actual, independiente de la descarga v3 y su CRC.
+BLECharacteristic resultadoChar("7a1c0007-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, RESULTADO_BYTES, true);
+BLECharacteristic historialChar("7a1c0008-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, RESULTADO_BYTES, true);
+BLECharacteristic cargaChar("7a1c0009-5b6e-4c1d-9a3f-3f2b8c9d0001", BLEWrite, CARGA_BYTES);
+BLECharacteristic estadoCargaChar("7a1c000a-5b6e-4c1d-9a3f-3f2b8c9d0001", BLERead, ESTADO_CARGA_BYTES, true);
+
 constexpr uint8_t CMD_START = 0x01;
 constexpr uint8_t CMD_SEND = 0x02;    // [codigo, desde_lo, desde_hi]
 constexpr uint8_t CMD_RESEND = 0x03;  // [codigo, seq_lo, seq_hi]
 constexpr uint8_t CMD_ABORT = 0x04;   // detiene envio, sin borrar muestras
+constexpr uint8_t CMD_VIVO = 0x05;    // [codigo, eje XYZ 0..2, polaridad 0:auto 1:+ 2:-]
+constexpr uint8_t CMD_HISTORIAL = 0x06; // [codigo, ventana_lo, ventana_hi]; 0 pide el resumen
+constexpr uint8_t CMD_REPRODUCIR = 0x07; // [codigo, polaridad 0:auto 1:+ 2:-, 0]
 
 uint32_t idToma = 0;
 uint32_t inicioCuentaMs = 0;
@@ -65,6 +92,117 @@ uint16_t fallosLocales = 0;
 uint32_t proximoPaqueteMs = 0;
 uint32_t inicioEnvioMs = 0;
 bool conectadoAnterior = false;
+
+enum EstadoResultado : uint8_t {
+  PREPARANDO = 0, CALIBRANDO = 1, CALIBRADO = 2, PREDICCION = 3,
+  SIN_ZANCADAS = 4, ERROR_MODELO = 5, SIN_TOMA_VIVA = 6
+};
+SalarianEnVivo detector;
+bool modoVivo = false;
+bool modeloListo = false;
+uint8_t ejeGiro = 1;
+int8_t signoGiro = 0;
+float calibracion[MUESTRAS_CALIBRACION];
+uint8_t historial[N_VENTANAS][RESULTADO_BYTES];
+uint8_t ventanasGuardadas = 0;
+uint32_t crcHistorial = 0;
+
+enum EstadoCarga : uint8_t { CARGA_VACIA, CARGA_EN_CURSO, CARGA_VALIDA, CARGA_CRC_ERRONEO };
+EstadoCarga estadoCarga = CARGA_VACIA;
+int16_t giroCSV[N_MUESTRAS];
+uint16_t muestrasCargadas = 0;
+uint32_t crcEsperadoCSV = 0;
+uint32_t idTomaReproduccion = 0;
+bool reproduciendoCSV = false;
+
+void publicarEstadoCarga() {
+  // <BIHBI>: versión, CRC32 esperado, siguiente muestra, estado, ID de la última reproducción.
+  uint8_t paquete[ESTADO_CARGA_BYTES] = {1};
+  for (uint8_t j = 0; j < 4; ++j) {
+    paquete[1 + j] = (uint8_t)(crcEsperadoCSV >> (8 * j));
+    paquete[8 + j] = (uint8_t)(idTomaReproduccion >> (8 * j));
+  }
+  paquete[5] = (uint8_t)muestrasCargadas;
+  paquete[6] = (uint8_t)(muestrasCargadas >> 8);
+  paquete[7] = estadoCarga;
+  estadoCargaChar.writeValue(paquete, sizeof(paquete));
+}
+
+void escribirIdentificador(uint8_t* paquete, uint16_t ventana) {
+  paquete[0] = RESULTADO_VERSION;
+  for (uint8_t j = 0; j < 4; ++j) paquete[1 + j] = (uint8_t)(idToma >> (8 * j));
+  paquete[5] = (uint8_t)ventana;
+  paquete[6] = (uint8_t)(ventana >> 8);
+}
+
+void publicarResumenHistorial() {
+  // <BIHBI5x>: versión, toma, índice 0, cantidad de ventanas y CRC32 del historial.
+  uint8_t resumen[RESULTADO_BYTES] = {};
+  escribirIdentificador(resumen, 0);
+  resumen[7] = ventanasGuardadas;
+  for (uint8_t j = 0; j < 4; ++j) resumen[8 + j] = (uint8_t)(crcHistorial >> (8 * j));
+  historialChar.writeValue(resumen, sizeof(resumen));
+}
+
+void publicarResultado(EstadoResultado estadoPred, uint16_t ventana, uint8_t zancadas,
+                       uint8_t clase, const uint16_t* probabilidades) {
+  // <BIHBBB3Hb>: versión, toma, ventana, estado, zancadas, clase, P(clase) × 10000, signo.
+  uint8_t paquete[RESULTADO_BYTES] = {};
+  escribirIdentificador(paquete, ventana);
+  paquete[7] = estadoPred;
+  paquete[8] = zancadas;
+  paquete[9] = clase;
+  if (probabilidades) {
+    for (uint8_t j = 0; j < 3; ++j) {
+      paquete[10 + 2 * j] = (uint8_t)probabilidades[j];
+      paquete[11 + 2 * j] = (uint8_t)(probabilidades[j] >> 8);
+    }
+  }
+  paquete[16] = (uint8_t)signoGiro;
+  if (modoVivo && ventana == ventanasGuardadas + 1 && ventana <= N_VENTANAS) {
+    memcpy(historial[ventanasGuardadas++], paquete, sizeof(paquete));
+  }
+  resultadoChar.writeValue(paquete, sizeof(paquete));
+}
+
+float percentilCalibracion(float porcentaje) {
+  const float posicion = porcentaje * (MUESTRAS_CALIBRACION - 1);
+  const uint16_t indice = (uint16_t)posicion;
+  return calibracion[indice] +
+      (posicion - indice) * (calibracion[indice + 1] - calibracion[indice]);
+}
+
+void procesarRanuraVivo(uint16_t ranura) {
+  if (!modoVivo || !modeloListo) return;
+  const int16_t giro = reproduciendoCSV ? giroCSV[ranura] : buffer[ranura][3 + ejeGiro];
+  const float giroDps = giro / ESC_GIRO;
+  const uint16_t ventana = 1 + ranura / SalarianEnVivo::MUESTRAS_VENTANA;
+  if (signoGiro == 0) {
+    calibracion[ranura] = giroDps;
+    if (ranura + 1 == MUESTRAS_CALIBRACION) {
+      std::sort(calibracion, calibracion + MUESTRAS_CALIBRACION);
+      signoGiro = percentilCalibracion(0.99f) >= -percentilCalibracion(0.01f) ? 1 : -1;
+      publicarResultado(CALIBRADO, ventana, 0, 255, nullptr);
+    } else if ((ranura + 1) % SalarianEnVivo::MUESTRAS_VENTANA == 0) {
+      publicarResultado(CALIBRANDO, ventana, 0, 255, nullptr);
+    }
+    return;
+  }
+
+  VentanaSalarian resumen;
+  if (!detector.agregar(signoGiro * giroDps, resumen)) return;
+  if (!resumen.zancadas) {
+    publicarResultado(SIN_ZANCADAS, ventana, 0, 255, nullptr);
+    return;
+  }
+  uint8_t clase;
+  uint16_t probabilidades[3];
+  if (predecirTerreno(resumen.caracteristicas, clase, probabilidades)) {
+    publicarResultado(PREDICCION, ventana, resumen.zancadas, clase, probabilidades);
+  } else {
+    publicarResultado(ERROR_MODELO, ventana, resumen.zancadas, 255, nullptr);
+  }
+}
 
 void setEstado(Estado nuevo) {
   estado = nuevo;
@@ -105,10 +243,9 @@ void actualizarMeta() {
   metaChar.writeValue(dato, sizeof(dato));
 }
 
-uint32_t crc32Buffer() {
-  const uint8_t* bytes = reinterpret_cast<const uint8_t*>(buffer);
+uint32_t calcularCRC32(const uint8_t* bytes, uint32_t longitud) {
   uint32_t crc = 0xFFFFFFFFUL;
-  for (uint32_t i = 0; i < N_BYTES; ++i) {
+  for (uint32_t i = 0; i < longitud; ++i) {
     crc ^= bytes[i];
     for (uint8_t bit = 0; bit < 8; ++bit) {
       crc = (crc >> 1) ^ ((crc & 1U) ? 0xEDB88320UL : 0UL);
@@ -117,8 +254,40 @@ uint32_t crc32Buffer() {
   return ~crc;
 }
 
+void procesarCargaCSV() {
+  if (estado != REPOSO && estado != LISTO) return;
+  uint8_t paquete[CARGA_BYTES];
+  const int longitud = cargaChar.readValue(paquete, sizeof(paquete));
+  if (longitud < 1) return;
+  if (paquete[0] == INICIAR_CARGA && longitud == 5) {
+    uint32_t crc = 0;
+    for (uint8_t j = 0; j < 4; ++j) crc |= (uint32_t)paquete[1 + j] << (8 * j);
+    if (estadoCarga == CARGA_VACIA || estadoCarga == CARGA_CRC_ERRONEO || crc != crcEsperadoCSV) {
+      crcEsperadoCSV = crc;
+      muestrasCargadas = 0;
+      estadoCarga = CARGA_EN_CURSO;
+      publicarEstadoCarga();
+    }
+    return;
+  }
+
+  if (paquete[0] != CARGAR_MUESTRAS || estadoCarga != CARGA_EN_CURSO ||
+      longitud < 5 || (longitud - 3) % 2 != 0) return;
+  const uint16_t inicio = (uint16_t)paquete[1] | ((uint16_t)paquete[2] << 8);
+  const uint8_t cantidad = (longitud - 3) / 2;
+  // Los duplicados y los bloques fuera de orden dejan intacta la última confirmación.
+  if (inicio != muestrasCargadas || inicio + cantidad > N_MUESTRAS) return;
+  memcpy(giroCSV + inicio, paquete + 3, longitud - 3);
+  muestrasCargadas += cantidad;
+  if (muestrasCargadas == N_MUESTRAS) {
+    const uint32_t crc = calcularCRC32(reinterpret_cast<const uint8_t*>(giroCSV), sizeof(giroCSV));
+    estadoCarga = crc == crcEsperadoCSV ? CARGA_VALIDA : CARGA_CRC_ERRONEO;
+  }
+  publicarEstadoCarga();
+}
+
 void actualizarCRC() {
-  uint32_t crc = crc32Buffer();
+  uint32_t crc = calcularCRC32(reinterpret_cast<const uint8_t*>(buffer), N_BYTES);
   uint8_t dato[4] = {
     (uint8_t)crc, (uint8_t)(crc >> 8), (uint8_t)(crc >> 16), (uint8_t)(crc >> 24)
   };
@@ -133,8 +302,25 @@ int16_t convertirInt16(float v) {
   return (int16_t)lroundf(v);
 }
 
-void iniciarToma() {
+void iniciarToma(bool vivo, uint8_t eje, int8_t signo, bool reproducir) {
   ++idToma;
+  modoVivo = vivo;
+  reproduciendoCSV = reproducir;
+  if (reproducir) {
+    idTomaReproduccion = idToma;
+    publicarEstadoCarga();
+  }
+  ejeGiro = eje;
+  signoGiro = signo;
+  detector.reiniciar();
+  ventanasGuardadas = 0;
+  crcHistorial = 0;
+  publicarResumenHistorial();
+  EstadoResultado inicial = SIN_TOMA_VIVA;
+  if (vivo) {
+    inicial = !modeloListo ? ERROR_MODELO : (signo == 0 ? CALIBRANDO : PREPARANDO);
+  }
+  publicarResultado(inicial, 0, 0, 255, nullptr);
   muestrasTomadas = huecosRellenados = 0;
   aceleracionReutilizada = giroReutilizado = 0;
   retrasoMaxUs = duracionRealMs = 0;
@@ -156,7 +342,7 @@ void actualizarCuentaAtras() {
   ultimoPollGrabacionMs = millis();
   digitalWrite(LED_BUILTIN, HIGH);
   setEstado(GRABANDO);
-  if (Serial) Serial.println("Grabacion autonoma iniciada");
+  if (Serial) Serial.println(reproduciendoCSV ? "Reproduccion CSV iniciada" : "Grabacion autonoma iniciada");
 }
 
 void copiarMuestraAnterior(uint16_t indice) {
@@ -171,7 +357,11 @@ void finalizarGrabacion() {
   duracionRealMs = (uint32_t)(micros() - inicioGrabacionUs) / 1000UL;
   digitalWrite(LED_BUILTIN, LOW);
   actualizarMeta();
-  actualizarCRC();
+  if (!reproduciendoCSV) actualizarCRC();
+  if (ventanasGuardadas == N_VENTANAS) {
+    crcHistorial = calcularCRC32(reinterpret_cast<const uint8_t*>(historial), sizeof(historial));
+  }
+  publicarResumenHistorial();
   setEstado(LISTO); // aun cuando se haya perdido la conexion BLE
   if (Serial) {
     Serial.print("Toma lista #"); Serial.print(idToma);
@@ -195,6 +385,7 @@ void actualizarGrabacion() {
 
   while (muestrasTomadas < ranura && muestrasTomadas < N_MUESTRAS) {
     copiarMuestraAnterior(muestrasTomadas);
+    procesarRanuraVivo(muestrasTomadas);
     ++muestrasTomadas;
     ++huecosRellenados;
   }
@@ -214,12 +405,14 @@ void actualizarGrabacion() {
     buffer[muestrasTomadas][3] = convertirInt16(gx * ESC_GIRO);
     buffer[muestrasTomadas][4] = convertirInt16(gy * ESC_GIRO);
     buffer[muestrasTomadas][5] = convertirInt16(gz * ESC_GIRO);
+    procesarRanuraVivo(muestrasTomadas);
     ++muestrasTomadas;
   }
 
   if (transcurrido >= (uint32_t)DURACION_S * 1000000UL) {
     while (muestrasTomadas < N_MUESTRAS) {
       copiarMuestraAnterior(muestrasTomadas);
+      procesarRanuraVivo(muestrasTomadas);
       ++muestrasTomadas;
       ++huecosRellenados;
     }
@@ -227,17 +420,38 @@ void actualizarGrabacion() {
     return;
   }
 
-  // BLE no determina si la captura termina. Se atiende con prioridad baja.
+  atenderBleDuranteMuestreo();
+}
+
+void atenderBleDuranteMuestreo() {
+  // BLE se atiende en el margen entre dos muestras.
   uint32_t ms = millis();
   uint32_t hastaProximaUs = PERIODO_US - ((uint32_t)(micros() - inicioGrabacionUs) % PERIODO_US);
   if (ms - ultimoPollGrabacionMs >= POLL_GRABACION_MS && hastaProximaUs > 3500UL) {
     BLE.poll();
+    if (modoVivo) gestionarConexion();  // Reanuncia sin detener la toma en vivo.
     ultimoPollGrabacionMs = millis();
   }
 }
 
+void actualizarReproduccion() {
+  const uint32_t transcurrido = (uint32_t)(micros() - inicioGrabacionUs);
+  const uint32_t ranura = transcurrido / PERIODO_US;
+  while (muestrasTomadas < N_MUESTRAS && muestrasTomadas <= ranura) {
+    const uint32_t tardanza = transcurrido - muestrasTomadas * PERIODO_US;
+    if (tardanza > retrasoMaxUs) retrasoMaxUs = tardanza;
+    // El CSV ya está completo: si hay atraso, procesa cada muestra real en orden.
+    procesarRanuraVivo(muestrasTomadas++);
+  }
+  if (ranura >= N_MUESTRAS) {
+    finalizarGrabacion();
+    return;
+  }
+  atenderBleDuranteMuestreo();
+}
+
 bool enviarPaquete(uint16_t secuencia) {
-  if (secuencia >= N_PAQUETES || !BLE.connected() || !datosChar.subscribed()) return false;
+  if (reproduciendoCSV || secuencia >= N_PAQUETES || !BLE.connected() || !datosChar.subscribed()) return false;
   uint8_t paquete[2 + PAYLOAD];
   paquete[0] = (uint8_t)(secuencia & 0xFF);
   paquete[1] = (uint8_t)(secuencia >> 8);
@@ -247,7 +461,7 @@ bool enviarPaquete(uint16_t secuencia) {
 }
 
 void iniciarEnvio(uint16_t desde) {
-  if (!BLE.connected() || !datosChar.subscribed() || desde >= N_PAQUETES) return;
+  if (reproduciendoCSV || !BLE.connected() || !datosChar.subscribed() || desde >= N_PAQUETES) return;
   siguientePaquete = desde;
   fallosLocales = 0;
   inicioEnvioMs = proximoPaqueteMs = millis();
@@ -291,7 +505,24 @@ void procesarComando() {
   uint16_t seq = (uint16_t)cmd[1] | ((uint16_t)cmd[2] << 8);
   switch (cmd[0]) {
     case CMD_START:
-      if (longitud == 1 && (estado == REPOSO || estado == LISTO)) iniciarToma();
+      if (longitud == 1 && (estado == REPOSO || estado == LISTO)) iniciarToma(false, 1, 0, false);
+      break;
+    case CMD_VIVO:
+      if (longitud == 3 && cmd[1] < 3 && cmd[2] < 3 && (estado == REPOSO || estado == LISTO)) {
+        iniciarToma(true, cmd[1], cmd[2] == 2 ? -1 : (int8_t)cmd[2], false);
+      }
+      break;
+    case CMD_REPRODUCIR:
+      if (longitud == 3 && seq <= 2 && (estado == REPOSO || estado == LISTO) &&
+          estadoCarga == CARGA_VALIDA) {
+        iniciarToma(true, 0, seq == 2 ? -1 : (int8_t)seq, true);
+      }
+      break;
+    case CMD_HISTORIAL:
+      if (longitud == 3 && estado == LISTO && modoVivo && seq <= ventanasGuardadas) {
+        if (seq == 0) publicarResumenHistorial();
+        else historialChar.writeValue(historial[seq - 1], RESULTADO_BYTES);
+      }
       break;
     case CMD_SEND:
       if (longitud == 3 && estado == LISTO) iniciarEnvio(seq);
@@ -322,6 +553,8 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, LOW);
   if (!IMU.begin()) { if (Serial) Serial.println("No se detecto LSM9DS1"); falloFatal(); }
+  modeloListo = iniciarModeloEnVivo();
+  if (!modeloListo && Serial) Serial.println("No se pudo cargar el modelo INT8");
   if (!BLE.begin()) { if (Serial) Serial.println("Error al iniciar BLE"); falloFatal(); }
 
   BLE.setLocalName("HAR-Nano");
@@ -333,10 +566,17 @@ void setup() {
   servicio.addCharacteristic(datosChar);
   servicio.addCharacteristic(crcChar);
   servicio.addCharacteristic(metaChar);
+  servicio.addCharacteristic(resultadoChar);
+  servicio.addCharacteristic(historialChar);
+  servicio.addCharacteristic(cargaChar);
+  servicio.addCharacteristic(estadoCargaChar);
   BLE.addService(servicio);
 
   uint8_t crcVacio[4] = {0, 0, 0, 0};
   crcChar.writeValue(crcVacio, sizeof(crcVacio));
+  publicarResultado(SIN_TOMA_VIVA, 0, 0, 255, nullptr);
+  publicarResumenHistorial();
+  publicarEstadoCarga();
   actualizarMeta();
   setEstado(REPOSO);
   BLE.advertise();
@@ -346,12 +586,14 @@ void setup() {
 void loop() {
   if (estado == GRABANDO) {
     // Prioridad al reloj de muestreo; BLE.poll se llama espaciadamente dentro.
-    actualizarGrabacion();
+    if (reproduciendoCSV) actualizarReproduccion();
+    else actualizarGrabacion();
     return;
   }
 
   BLE.poll();
   gestionarConexion();
+  if (cargaChar.written()) procesarCargaCSV();
   if (controlChar.written()) procesarComando();
   switch (estado) {
     case CUENTA_ATRAS: actualizarCuentaAtras(); break;
