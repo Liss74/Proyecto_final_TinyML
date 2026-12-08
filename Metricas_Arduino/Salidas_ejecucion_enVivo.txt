@@ -1,0 +1,350 @@
+# CAMINANDO PERSONA 1
+## Prueba 1
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #4. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] StrU (subir escaleras) | 50.8 % | 1 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 57.8 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 67.2 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 93.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 86.7 % | 2 zancadas | inferencia 0.117 ms
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para leer el último resultado de la misma toma...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  [BLE] La vista en vivo se reanuda. Las ventanas omitidas se leerán al final.
+  [22.5–25.0 s] StrU (subir escaleras) | 97.3 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 82.8 % | 2 zancadas | inferencia 0.142 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #4...
+
+  Historial completo: 12 ventanas en orden, CRC32=FE5DED7F
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] StrU (subir escaleras) | 50.8 % | 1 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 57.8 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 67.2 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 93.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 86.7 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 90.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 97.3 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 82.8 % | 2 zancadas | inferencia 0.142 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.120 ms | total 1.195 ms | 10 ventanas
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #5. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] StrD (bajar escaleras) | 88.3 % | 1 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 52.3 % | 2 zancadas | inferencia 0.116 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 76.2 % | 2 zancadas | inferencia 0.118 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 93.0 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 53.9 % | 2 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 88.3 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 50.0 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 47.7 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 44.5 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 58.2 % | 2 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #5...
+
+  Historial completo: 12 ventanas en orden, CRC32=EE1081A3
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] StrD (bajar escaleras) | 88.3 % | 1 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrD (bajar escaleras) | 52.3 % | 2 zancadas | inferencia 0.116 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 76.2 % | 2 zancadas | inferencia 0.118 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 93.0 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 53.9 % | 2 zancadas | inferencia 0.118 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 88.3 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 50.0 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 47.7 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 44.5 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 58.2 % | 2 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.117 ms | total 1.171 ms | 10 ventanas
+
+## Prueba 2
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #6. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrD (bajar escaleras) | 75.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 65.6 % | 1 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.2 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 49.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 87.1 % | 1 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 90.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 89.1 % | 2 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #6...
+
+  Historial completo: 12 ventanas en orden, CRC32=6A051A8E
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrD (bajar escaleras) | 75.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 65.6 % | 1 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.2 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 49.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 87.1 % | 1 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 90.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 89.1 % | 2 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.117 ms | total 1.053 ms | 9 ventanas
+
+# CAMINANDO PERSONA 2
+## PRUEBA 1
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #1. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para leer el último resultado de la misma toma...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reintento de conexión: failed to discover services, device disconnected
+  [BLE] Buscando 'HAR-Nano' (intento 2)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  [BLE] La vista en vivo se reanuda. Las ventanas omitidas se leerán al final.
+  [10.0–12.5 s] StrU (subir escaleras) | 85.2 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 87.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 70.3 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 49.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 48.4 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 76.2 % | 2 zancadas | inferencia 0.117 ms
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para leer el último resultado de la misma toma...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  [27.5–30.0 s] FE (caminar en plano) | 44.1 % | 2 zancadas | inferencia 0.150 ms
+  Recuperando las predicciones de la toma #1...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Sesión GATT antigua inválida; abriendo otra conexión...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+
+  Historial completo: 12 ventanas en orden, CRC32=CD92A15D
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] FE (caminar en plano) | 80.9 % | 1 zancadas | inferencia 0.116 ms
+  [07.5–10.0 s] FE (caminar en plano) | 41.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 85.2 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 87.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 70.3 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 83.6 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 49.6 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 48.4 % | 2 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 76.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] FE (caminar en plano) | 44.1 % | 2 zancadas | inferencia 0.150 ms
+  Inferencia promedio 0.120 ms | total 1.202 ms | 10 ventanas
+
+## PRUEBA 2
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Sesión GATT antigua inválida; abriendo otra conexión...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #2. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para leer el último resultado de la misma toma...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] StrU (subir escaleras) | 56.6 % | 1 zancadas | inferencia 0.117 ms
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para leer el último resultado de la misma toma...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reintento de conexión: failed to discover services, device disconnected
+  [BLE] Buscando 'HAR-Nano' (intento 2)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  [BLE] La vista en vivo se reanuda. Las ventanas omitidas se leerán al final.
+  [27.5–30.0 s] StrU (subir escaleras) | 55.9 % | 2 zancadas | inferencia 0.118 ms
+  Recuperando las predicciones de la toma #2...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Reconectando para recuperar el índice 6 del historial...
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+
+  Historial completo: 12 ventanas en orden, CRC32=86A6E9DB
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] StrU (subir escaleras) | 56.6 % | 1 zancadas | inferencia 0.117 ms
+  [07.5–10.0 s] StrU (subir escaleras) | 53.5 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 92.2 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] FE (caminar en plano) | 45.7 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 65.6 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 45.7 % | 2 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrU (subir escaleras) | 58.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrD (bajar escaleras) | 43.8 % | 1 zancadas | inferencia 0.116 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 58.2 % | 3 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 55.9 % | 2 zancadas | inferencia 0.118 ms
+  Inferencia promedio 0.117 ms | total 1.170 ms | 10 ventanas
+
+----------------
+# BAJAR ESCALERAS
+## PRUEBA 1
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Enlace perdido. La placa debe conservar la captura en RAM.
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #6. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrD (bajar escaleras) | 75.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 65.6 % | 1 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.2 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 49.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 87.1 % | 1 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 90.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 89.1 % | 2 zancadas | inferencia 0.117 ms
+  Recuperando las predicciones de la toma #6...
+
+  Historial completo: 12 ventanas en orden, CRC32=6A051A8E
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrD (bajar escaleras) | 75.4 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 65.6 % | 1 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.1 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.2 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] StrD (bajar escaleras) | 49.2 % | 2 zancadas | inferencia 0.117 ms
+  [22.5–25.0 s] StrU (subir escaleras) | 87.1 % | 1 zancadas | inferencia 0.117 ms
+  [25.0–27.5 s] StrU (subir escaleras) | 90.2 % | 2 zancadas | inferencia 0.117 ms
+  [27.5–30.0 s] StrU (subir escaleras) | 89.1 % | 2 zancadas | inferencia 0.117 ms
+  Inferencia promedio 0.117 ms | total 1.053 ms | 9 ventanas
+
+# PRUEBA 2
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #7. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 52.3 % | 2 zancadas | inferencia 0.116 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.9 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 80.9 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 85.5 % | 2 zancadas | inferencia 0.118 ms
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Recuperando las predicciones de la toma #7...
+
+  Historial completo: 12 ventanas en orden, CRC32=1BF4AD95
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 52.3 % | 2 zancadas | inferencia 0.116 ms
+  [10.0–12.5 s] StrD (bajar escaleras) | 66.0 % | 2 zancadas | inferencia 0.117 ms
+  [12.5–15.0 s] StrD (bajar escaleras) | 78.9 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrD (bajar escaleras) | 80.9 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrD (bajar escaleras) | 85.5 % | 2 zancadas | inferencia 0.118 ms
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Inferencia promedio 0.117 ms | total 0.585 ms | 5 ventanas
+
+----------------
+# SUBIR ESCALERAS
+## PRUEBA 1
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #9. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.134 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.134 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] Sin zancadas completas.
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Recuperando las predicciones de la toma #9...
+
+  Historial completo: 12 ventanas en orden, CRC32=C89E976F
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.134 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.134 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] Sin zancadas completas.
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Inferencia promedio 0.126 ms | total 0.503 ms | 4 ventanas
+
+## PRUEBA 2
+(IA) jrgels@fedora:~/Documents/Maestria PCIC/3er Semestre/TinyML/Tareas/Proyecto_final_TinyML$ python Data_adquisition/Bleak.py --en-vivo --eje y
+  [BLE] Buscando 'HAR-Nano' (intento 1)...
+  [BLE] Conectado y servicios GATT descubiertos.
+  Toma en vivo #10. Cuenta atrás de 3 s.
+  Al terminar la cuenta atrás, camina en plano durante 5 s para calibrar el signo.
+  [00.0–02.5 s] Calibrando la polaridad.
+  Polaridad calibrada (-1). Ya puedes cambiar de actividad.
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Recuperando las predicciones de la toma #10...
+
+  Historial completo: 12 ventanas en orden, CRC32=F48C01EB
+  [00.0–02.5 s] Calibrando la polaridad.
+  [02.5–05.0 s] Polaridad calibrada (-1).
+  [05.0–07.5 s] Sin zancadas completas.
+  [07.5–10.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [10.0–12.5 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.118 ms
+  [12.5–15.0 s] StrU (subir escaleras) | 99.6 % | 2 zancadas | inferencia 0.117 ms
+  [15.0–17.5 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [17.5–20.0 s] StrU (subir escaleras) | 99.6 % | 1 zancadas | inferencia 0.117 ms
+  [20.0–22.5 s] Sin zancadas completas.
+  [22.5–25.0 s] Sin zancadas completas.
+  [25.0–27.5 s] Sin zancadas completas.
+  [27.5–30.0 s] Sin zancadas completas.
+  Inferencia promedio 0.117 ms | total 0.586 ms | 5 ventanas
+
